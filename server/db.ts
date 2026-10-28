@@ -121,7 +121,7 @@ export function initializeSchema(db: DatabaseSync): void {
       category_id TEXT REFERENCES categories(id) ON DELETE RESTRICT,
       income_source TEXT,
       payment_method TEXT,
-      meal_slot TEXT CHECK (meal_slot IS NULL OR meal_slot IN ('morning', 'noon', 'evening', 'night')),
+      meal_slot TEXT CHECK (meal_slot IS NULL OR meal_slot IN ('morning', 'noon', 'evening', 'night', 'mess')),
       notes TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,

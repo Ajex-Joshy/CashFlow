@@ -345,7 +345,7 @@ export const ExpensesPage: React.FC = () => {
                 >
                   {slot.label}{' '}
                   <span className={active ? 'text-amber-100 font-normal' : 'text-stone-400 font-normal'}>
-                    ({slot.sublabel.split(' ')[0]})
+                    ({slot.id === 'mess' ? 'Tiffin' : slot.sublabel.split(' ')[0]})
                   </span>
                 </button>
               );
@@ -415,7 +415,7 @@ export const ExpensesPage: React.FC = () => {
             Total Food: <strong className="text-stone-900 dark:text-white tabular-nums">{formatCurrency(foodMealBreakdown.totalFoodPaise)}</strong>
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
           {foodMealBreakdown.items.map((item) => {
             const isSelected = selectedMealSlot === item.slot;
             return (
@@ -427,6 +427,8 @@ export const ExpensesPage: React.FC = () => {
                   setPage(1);
                 }}
                 className={`p-3 rounded-xl border text-left transition-all ${
+                  item.slot === 'mess' ? 'col-span-2 sm:col-span-1' : ''
+                } ${
                   isSelected
                     ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-500 shadow-sm'
                     : 'bg-stone-50/60 dark:bg-[#1C1F26] border-stone-200/80 dark:border-stone-800 hover:border-amber-300'

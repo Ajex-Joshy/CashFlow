@@ -79,7 +79,7 @@ function parseQuickExpenseSuggestions(raw: string | null | undefined): QuickExpe
         title: String(item.title).trim().slice(0, 60),
         categorySlug: String(item.categorySlug).trim(),
         ...(item.mealSlot &&
-        ['morning', 'noon', 'evening', 'night'].includes(String(item.mealSlot))
+        ['morning', 'noon', 'evening', 'night', 'mess'].includes(String(item.mealSlot))
           ? { mealSlot: String(item.mealSlot) as MealSlot }
           : {}),
       }));
@@ -273,8 +273,8 @@ function getTransactionsForUser(db: DatabaseSync, userId: string) {
     incomeSource: r.income_source ? String(r.income_source) : null,
     paymentMethod: r.payment_method ? String(r.payment_method) : null,
     mealSlot:
-      r.meal_slot && ['morning', 'noon', 'evening', 'night'].includes(String(r.meal_slot))
-        ? (String(r.meal_slot) as 'morning' | 'noon' | 'evening' | 'night')
+      r.meal_slot && ['morning', 'noon', 'evening', 'night', 'mess'].includes(String(r.meal_slot))
+        ? (String(r.meal_slot) as 'morning' | 'noon' | 'evening' | 'night' | 'mess')
         : null,
     notes: r.notes ? String(r.notes) : null,
     createdAt: String(r.created_at),
@@ -918,7 +918,7 @@ export async function handleApiRequest(
         const paymentMethod = Boolean(user.enable_payment_method) ? rawPaymentMethod : null;
         const mealSlot =
           body.mealSlot &&
-          ['morning', 'noon', 'evening', 'night'].includes(String(body.mealSlot))
+          ['morning', 'noon', 'evening', 'night', 'mess'].includes(String(body.mealSlot))
             ? String(body.mealSlot)
             : null;
         const notes = body.notes ? String(body.notes).trim() : null;
@@ -1092,7 +1092,7 @@ export async function handleApiRequest(
           const mealSlot =
             body.mealSlot !== undefined
               ? body.mealSlot &&
-                ['morning', 'noon', 'evening', 'night'].includes(String(body.mealSlot))
+                ['morning', 'noon', 'evening', 'night', 'mess'].includes(String(body.mealSlot))
                 ? String(body.mealSlot)
                 : null
               : existing.meal_slot

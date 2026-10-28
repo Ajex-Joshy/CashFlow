@@ -568,7 +568,7 @@ export const ReportsPage: React.FC = () => {
             <Clock className="w-4 h-4 text-amber-600" />
             <div>
               <h2 className="text-base font-bold text-stone-900 dark:text-white">
-                Food Expense Analysis (Morning, Noon, Evening, Night)
+                Food Expense Analysis (Morning, Noon, Evening, Night, Mess)
               </h2>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 Click any meal slot to inspect matching food transactions
@@ -583,7 +583,7 @@ export const ReportsPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
           {foodMealBreakdown.items.map((item) => (
             <button
               key={item.slot}

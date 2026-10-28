@@ -1,6 +1,6 @@
 export type TransactionType = 'expense' | 'income';
 
-export type MealSlot = 'morning' | 'noon' | 'evening' | 'night';
+export type MealSlot = 'morning' | 'noon' | 'evening' | 'night' | 'mess';
 
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP';
 export type NumberFormatLocale = 'en-IN' | 'en-US';

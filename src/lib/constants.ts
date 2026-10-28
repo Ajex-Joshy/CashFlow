@@ -170,6 +170,7 @@ export const MEAL_SLOTS: {
   { id: 'noon', label: 'Noon', sublabel: 'Lunch', color: '#EA580C' },
   { id: 'evening', label: 'Evening', sublabel: 'Snacks / Tea', color: '#8B5CF6' },
   { id: 'night', label: 'Night', sublabel: 'Dinner / Supper', color: '#3B82F6' },
+  { id: 'mess', label: 'Mess', sublabel: 'Mess / Tiffin', color: '#10B981' },
 ];
 
 export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
@@ -177,6 +178,7 @@ export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
   noon: 'Noon',
   evening: 'Evening',
   night: 'Night',
+  mess: 'Mess',
 };
 
 export function getDefaultMealSlotByHour(date: Date = new Date()): MealSlot {
@@ -209,6 +211,7 @@ export const QUICK_EXPENSE_SUGGESTIONS: {
   { title: 'Lunch', categorySlug: 'food', mealSlot: 'noon' },
   { title: 'Evening Tea & Snacks', categorySlug: 'food', mealSlot: 'evening' },
   { title: 'Dinner', categorySlug: 'food', mealSlot: 'night' },
+  { title: 'Mess Food', categorySlug: 'food', mealSlot: 'mess' },
   { title: 'Petrol', categorySlug: 'petrol-transport' },
   { title: 'Groceries', categorySlug: 'groceries' },
   { title: 'Room Rent', categorySlug: 'rent' },

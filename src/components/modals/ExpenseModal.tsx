@@ -639,10 +639,10 @@ export const ExpenseModal: React.FC = () => {
                   <span>Food Meal Time</span>
                 </label>
                 <span className="text-[11px] text-amber-700 dark:text-amber-400">
-                  Morning, Noon, Evening, or Night
+                  Morning, Noon, Evening, Night, or Mess
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
                 {MEAL_SLOTS.map((slot) => {
                   const active = mealSlot === slot.id;
                   return (
@@ -651,6 +651,8 @@ export const ExpenseModal: React.FC = () => {
                       type="button"
                       onClick={() => setMealSlot(slot.id)}
                       className={`p-2 rounded-xl text-left border transition-all ${
+                        slot.id === 'mess' ? 'col-span-2 sm:col-span-1' : ''
+                      } ${
                         active
                           ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
                           : 'bg-white dark:bg-[#1C1F26] text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:border-amber-400'

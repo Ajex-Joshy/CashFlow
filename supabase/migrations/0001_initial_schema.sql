@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS public.transactions (
   category_id UUID REFERENCES public.categories(id) ON DELETE RESTRICT,
   income_source TEXT CHECK (income_source IS NULL OR char_length(trim(income_source)) <= 100),
   payment_method TEXT CHECK (payment_method IS NULL OR char_length(trim(payment_method)) <= 60),
-  meal_slot TEXT CHECK (meal_slot IS NULL OR meal_slot IN ('morning', 'noon', 'evening', 'night')),
+  meal_slot TEXT CHECK (meal_slot IS NULL OR meal_slot IN ('morning', 'noon', 'evening', 'night', 'mess')),
   notes TEXT CHECK (notes IS NULL OR char_length(notes) <= 1000),
   is_demo BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
