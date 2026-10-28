@@ -6,6 +6,23 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  supabaseBootstrap,
+  supabaseLoginWithGoogle,
+  supabaseRegister,
+  supabaseLogin,
+  supabaseCreateExpense,
+  supabaseCreateIncome,
+  supabaseUpdateTransaction,
+  supabaseDeleteTransaction,
+  supabaseCreateCategory,
+  supabaseUpdateCategory,
+  supabaseDeleteCategory,
+  supabaseUpdateProfile,
+  supabaseResetData,
+  supabaseLogout,
+} from '../lib/supabaseService';
 import {
   Category,
   CreateCategoryInput,
@@ -213,13 +230,55 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         window.history.replaceState({}, document.title, window.location.pathname);
       }
 
+      const token = localStorage.getItem(SESSION_STORAGE_KEY);
+
+      if (isSupabaseConfigured) {
+        const data = await supabaseBootstrap(token);
+        if (data.googleClientId) {
+          setGoogleClientId(data.googleClientId);
+        }
+        if (data.user && data.sessionToken) {
+          localStorage.setItem(SESSION_STORAGE_KEY, data.sessionToken);
+          setUser(data.user);
+          setCategories(data.categories || []);
+          setTransactions(data.transactions || []);
+        } else {
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          setUser(null);
+          setCategories([]);
+          setTransactions([]);
+        }
+        return;
+      }
+
       const res = await fetch('/api/bootstrap', {
         headers: getHeaders(),
       });
-      if (!res.ok) {
-        throw new Error('Failed to load financial workspace');
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Fallback for static hosts (e.g. Vercel)
+        if (isSupabaseConfigured) {
+          const supData = await supabaseBootstrap(token);
+          if (supData.googleClientId) setGoogleClientId(supData.googleClientId);
+          if (supData.user && supData.sessionToken) {
+            localStorage.setItem(SESSION_STORAGE_KEY, supData.sessionToken);
+            setUser(supData.user);
+            setCategories(supData.categories || []);
+            setTransactions(supData.transactions || []);
+          } else {
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+            setUser(null);
+            setCategories([]);
+            setTransactions([]);
+          }
+          return;
+        }
+        throw new Error('Unable to connect to database server');
       }
-      const data = await res.json();
+
       if (data.googleClientId) {
         setGoogleClientId(data.googleClientId);
       }
@@ -365,6 +424,20 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const createExpense = useCallback(
     async (input: CreateExpenseInput) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseCreateExpense(user.id, input, categories);
+        if (!res.ok || !res.transaction) {
+          return { ok: false, error: res.error || 'Failed to save expense' };
+        }
+        setTransactions((prev) => [res.transaction!, ...prev]);
+        addToast({
+          type: 'success',
+          title: 'Expense recorded',
+          description: `${input.title} (${formatCurrency(input.amountPaise)}) saved.`,
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/transactions', {
         method: 'POST',
         headers: getHeaders(),
@@ -386,11 +459,25 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     },
-    [getHeaders, addToast, formatCurrency]
+    [getHeaders, addToast, formatCurrency, user, categories]
   );
 
   const createIncome = useCallback(
     async (input: CreateIncomeInput) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseCreateIncome(user.id, input, categories);
+        if (!res.ok || !res.transaction) {
+          return { ok: false, error: res.error || 'Failed to save income' };
+        }
+        setTransactions((prev) => [res.transaction!, ...prev]);
+        addToast({
+          type: 'success',
+          title: 'Income recorded',
+          description: `${input.incomeSource} (+${formatCurrency(input.amountPaise)}) added.`,
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/transactions', {
         method: 'POST',
         headers: getHeaders(),
@@ -408,11 +495,27 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     },
-    [getHeaders, addToast, formatCurrency]
+    [getHeaders, addToast, formatCurrency, user, categories]
   );
 
   const updateTransaction = useCallback(
     async (id: string, input: UpdateTransactionInput) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseUpdateTransaction(id, input, categories);
+        if (!res.ok || !res.transaction) {
+          return { ok: false, error: res.error || 'Failed to update transaction' };
+        }
+        setTransactions((prev) =>
+          prev.map((t) => (t.id === id ? res.transaction! : t))
+        );
+        addToast({
+          type: 'success',
+          title: 'Transaction updated',
+          description: 'Changes have been saved and analytics refreshed.',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch(`/api/transactions/${id}`, {
         method: 'PUT',
         headers: getHeaders(),
@@ -431,11 +534,25 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     },
-    [getHeaders, addToast]
+    [getHeaders, addToast, categories]
   );
 
   const deleteTransaction = useCallback(
     async (id: string) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseDeleteTransaction(id);
+        if (!res.ok) {
+          return { ok: false, error: res.error || 'Failed to delete transaction' };
+        }
+        setTransactions((prev) => prev.filter((t) => t.id !== id));
+        addToast({
+          type: 'info',
+          title: 'Transaction deleted',
+          description: 'The entry was removed from your ledger.',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch(`/api/transactions/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
@@ -458,6 +575,20 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const createCategory = useCallback(
     async (input: CreateCategoryInput) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseCreateCategory(user.id, input);
+        if (!res.ok || !res.category) {
+          return { ok: false, error: res.error || 'Failed to create category' };
+        }
+        setCategories((prev) => [...prev, res.category!]);
+        addToast({
+          type: 'success',
+          title: 'Category created',
+          description: `"${input.name}" is now available for expenses.`,
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/categories', {
         method: 'POST',
         headers: getHeaders(),
@@ -475,11 +606,26 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     },
-    [getHeaders, addToast]
+    [getHeaders, addToast, user]
   );
 
   const updateCategory = useCallback(
     async (id: string, input: UpdateCategoryInput) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseUpdateCategory(id, input);
+        if (!res.ok || !res.category) {
+          return { ok: false, error: res.error || 'Failed to update category' };
+        }
+        setCategories((prev) =>
+          prev.map((c) => (c.id === id ? res.category! : c))
+        );
+        addToast({
+          type: 'success',
+          title: 'Category updated',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch(`/api/categories/${id}`, {
         method: 'PUT',
         headers: getHeaders(),
@@ -505,6 +651,32 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       id: string,
       opts: { reassignToCategoryId?: string; archiveInstead?: boolean }
     ) => {
+      if (isSupabaseConfigured) {
+        if (opts.archiveInstead) {
+          await supabaseUpdateCategory(id, { isArchived: true });
+          setCategories((prev) =>
+            prev.map((c) => (c.id === id ? { ...c, isArchived: true } : c))
+          );
+        } else {
+          await supabaseDeleteCategory(id, opts.reassignToCategoryId);
+          setCategories((prev) => prev.filter((c) => c.id !== id));
+          if (opts.reassignToCategoryId) {
+            setTransactions((prev) =>
+              prev.map((t) =>
+                t.categoryId === id
+                  ? { ...t, categoryId: opts.reassignToCategoryId! }
+                  : t
+              )
+            );
+          }
+        }
+        addToast({
+          type: 'info',
+          title: opts.archiveInstead ? 'Category archived' : 'Category deleted',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch(`/api/categories/${id}/delete`, {
         method: 'POST',
         headers: getHeaders(),
@@ -538,6 +710,20 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updateProfile = useCallback(
     async (patch: Partial<UserProfile>) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseUpdateProfile(user.id, patch);
+        if (!res.ok || !res.user) {
+          return { ok: false, error: res.error || 'Failed to update settings' };
+        }
+        setUser(res.user);
+        addToast({
+          type: 'success',
+          title: 'Settings saved',
+          description: 'Your preferences have been updated.',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/profile', {
         method: 'PUT',
         headers: getHeaders(),
@@ -555,11 +741,23 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     },
-    [getHeaders, addToast]
+    [getHeaders, addToast, user]
   );
 
   const resetAllData = useCallback(
     async (confirmText: string) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseResetData(user.id);
+        setCategories(res.categories);
+        setTransactions([]);
+        addToast({
+          type: 'info',
+          title: 'Workspace reset complete',
+          description: 'All transactions cleared and default categories restored.',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/data/reset', {
         method: 'POST',
         headers: getHeaders(),
@@ -579,11 +777,28 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     },
-    [getHeaders, addToast]
+    [getHeaders, addToast, user]
   );
 
   const registerUser = useCallback(
     async (email: string, fullName: string, password: string) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseRegister(email, fullName, password);
+        if (!res.ok || !res.user || !res.sessionToken) {
+          return { ok: false, error: res.error || 'Registration failed' };
+        }
+        localStorage.setItem(SESSION_STORAGE_KEY, res.sessionToken);
+        setUser(res.user);
+        setCategories(res.categories);
+        setTransactions(res.transactions);
+        addToast({
+          type: 'success',
+          title: `Welcome, ${res.user.fullName}`,
+          description: 'Your personal finance workspace is ready.',
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -609,6 +824,22 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const loginUser = useCallback(
     async (email: string, password: string) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseLogin(email, password);
+        if (!res.ok || !res.user || !res.sessionToken) {
+          return { ok: false, error: res.error || 'Sign in failed' };
+        }
+        localStorage.setItem(SESSION_STORAGE_KEY, res.sessionToken);
+        setUser(res.user);
+        setCategories(res.categories);
+        setTransactions(res.transactions);
+        addToast({
+          type: 'success',
+          title: `Signed in as ${res.user.fullName}`,
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -633,6 +864,22 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const loginWithGoogle = useCallback(
     async (payload: { credential?: string; accessToken?: string }) => {
+      if (isSupabaseConfigured && payload.credential) {
+        const res = await supabaseLoginWithGoogle(payload.credential);
+        if (!res.ok || !res.user || !res.sessionToken) {
+          return { ok: false, error: res.error || 'Google Sign-In failed' };
+        }
+        localStorage.setItem(SESSION_STORAGE_KEY, res.sessionToken);
+        setUser(res.user);
+        setCategories(res.categories);
+        setTransactions(res.transactions);
+        addToast({
+          type: 'success',
+          title: `Signed in with Google as ${res.user.fullName}`,
+        });
+        return { ok: true };
+      }
+
       const res = await fetch('/api/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -678,10 +925,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const logoutUser = useCallback(async () => {
-    await fetch('/api/auth/logout', {
-      method: 'POST',
-      headers: getHeaders(),
-    });
+    const token = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (isSupabaseConfigured && token) {
+      await supabaseLogout(token);
+    } else {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: getHeaders(),
+      });
+    }
     localStorage.removeItem(SESSION_STORAGE_KEY);
     setUser(null);
     setCategories([]);

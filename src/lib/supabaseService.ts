@@ -1,0 +1,696 @@
+import { supabase } from './supabase';
+import type {
+  Category,
+  CreateCategoryInput,
+  CreateExpenseInput,
+  CreateIncomeInput,
+  QuickExpenseSuggestion,
+  Transaction,
+  UpdateCategoryInput,
+  UpdateTransactionInput,
+  UserProfile,
+} from '../types/finance';
+import {
+  DEFAULT_EXPENSE_CATEGORIES,
+  INCOME_SOURCES,
+  PAYMENT_METHODS,
+  QUICK_EXPENSE_SUGGESTIONS,
+} from './constants';
+import { slugifyCategoryName } from './validation';
+
+async function hashPassword(password: string): Promise<string> {
+  const msgUint8 = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function decodeGoogleJwt(credential: string): {
+  sub: string;
+  email: string;
+  name: string;
+  picture?: string;
+} {
+  const base64Url = credential.split('.')[1];
+  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const jsonPayload = decodeURIComponent(
+    atob(base64)
+      .split('')
+      .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+      .join('')
+  );
+  return JSON.parse(jsonPayload);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function mapDbUser(row: any): UserProfile {
+  let quickExpense: QuickExpenseSuggestion[] = QUICK_EXPENSE_SUGGESTIONS;
+  if (Array.isArray(row.quick_expense_json)) {
+    quickExpense = row.quick_expense_json;
+  } else if (typeof row.quick_expense_json === 'string') {
+    try {
+      quickExpense = JSON.parse(row.quick_expense_json);
+    } catch {
+      quickExpense = QUICK_EXPENSE_SUGGESTIONS;
+    }
+  }
+
+  let incomeSources: string[] = INCOME_SOURCES;
+  if (Array.isArray(row.income_sources_json)) {
+    incomeSources = row.income_sources_json;
+  } else if (typeof row.income_sources_json === 'string') {
+    try {
+      incomeSources = JSON.parse(row.income_sources_json);
+    } catch {
+      incomeSources = INCOME_SOURCES;
+    }
+  }
+
+  let paymentMethods: string[] = PAYMENT_METHODS;
+  if (Array.isArray(row.payment_methods_json)) {
+    paymentMethods = row.payment_methods_json;
+  } else if (typeof row.payment_methods_json === 'string') {
+    try {
+      paymentMethods = JSON.parse(row.payment_methods_json);
+    } catch {
+      paymentMethods = PAYMENT_METHODS;
+    }
+  }
+
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name || 'Personal Workspace',
+    avatarUrl: row.avatar_url || null,
+    currency: row.currency || 'INR',
+    numberFormat: row.number_format || 'en-IN',
+    dateFormat: row.date_format || 'DD MMM YYYY',
+    theme: row.theme || 'light',
+    openingBalancePaise: Number(row.opening_balance_paise || 0),
+    openingBalanceDate: row.opening_balance_date || '2026-01-01',
+    quickExpenseSuggestions: quickExpense,
+    incomeSources: incomeSources,
+    enablePaymentMethod: Boolean(row.enable_payment_method),
+    enableDepositMethod: Boolean(row.enable_deposit_method),
+    paymentMethods: paymentMethods,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function mapDbCategory(row: any): Category {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    slug: row.slug,
+    color: row.color,
+    icon: row.icon,
+    type: row.type,
+    monthlyBudgetPaise:
+      row.monthly_budget_paise !== null && row.monthly_budget_paise !== undefined
+        ? Number(row.monthly_budget_paise)
+        : null,
+    isDefault: Boolean(row.is_default),
+    isArchived: Boolean(row.is_archived),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function mapDbTransaction(row: any, categories: Category[]): Transaction {
+  const cat = categories.find((c) => c.id === row.category_id);
+  return {
+    id: row.id,
+    userId: row.user_id,
+    type: row.type,
+    title: row.title,
+    amountPaise: Number(row.amount_paise),
+    transactionDate: row.transaction_date,
+    categoryId: row.category_id || null,
+    categoryName: cat?.name,
+    categoryColor: cat?.color,
+    categoryIcon: cat?.icon,
+    incomeSource: row.income_source || null,
+    paymentMethod: row.payment_method || null,
+    mealSlot: row.meal_slot || null,
+    notes: row.notes || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function seedDefaultCategories(userId: string): Promise<Category[]> {
+  const seeds = DEFAULT_EXPENSE_CATEGORIES.map((cat) => ({
+    user_id: userId,
+    name: cat.name,
+    slug: cat.slug,
+    color: cat.color,
+    icon: cat.icon,
+    type: 'expense',
+    monthly_budget_paise: cat.monthlyBudgetPaise,
+    is_default: true,
+    is_archived: false,
+  }));
+
+  const { data, error } = await supabase.from('categories').insert(seeds).select();
+  if (error || !data) {
+    console.error('Failed to seed categories:', error);
+    return [];
+  }
+  return data.map(mapDbCategory);
+}
+
+export async function supabaseBootstrap(token: string | null) {
+  const googleClientId =
+    import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+    '211871184785-8fd9fodnivuap9vgj21j2ibpi72u0o2m.apps.googleusercontent.com';
+
+  if (!token) {
+    return {
+      user: null,
+      sessionToken: null,
+      categories: [],
+      transactions: [],
+      googleClientId,
+    };
+  }
+
+  // Validate session
+  const { data: sessionData, error: sessionErr } = await supabase
+    .from('sessions')
+    .select('user_id, expires_at')
+    .eq('token', token)
+    .maybeSingle();
+
+  if (sessionErr || !sessionData) {
+    return {
+      user: null,
+      sessionToken: null,
+      categories: [],
+      transactions: [],
+      googleClientId,
+    };
+  }
+
+  if (new Date(sessionData.expires_at) < new Date()) {
+    await supabase.from('sessions').delete().eq('token', token);
+    return {
+      user: null,
+      sessionToken: null,
+      categories: [],
+      transactions: [],
+      googleClientId,
+    };
+  }
+
+  const userId = sessionData.user_id;
+
+  // Fetch user profile
+  const { data: userData } = await supabase
+    .from('user_profiles')
+    .select('*')
+    .eq('id', userId)
+    .single();
+
+  if (!userData) {
+    return {
+      user: null,
+      sessionToken: null,
+      categories: [],
+      transactions: [],
+      googleClientId,
+    };
+  }
+
+  // Fetch categories
+  const { data: catRows } = await supabase
+    .from('categories')
+    .select('*')
+    .eq('user_id', userId)
+    .order('name', { ascending: true });
+
+  let categories = (catRows || []).map(mapDbCategory);
+  if (categories.length === 0) {
+    categories = await seedDefaultCategories(userId);
+  }
+
+  // Fetch transactions
+  const { data: txRows } = await supabase
+    .from('transactions')
+    .select('*')
+    .eq('user_id', userId)
+    .order('transaction_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  const transactions = (txRows || []).map((row) =>
+    mapDbTransaction(row, categories)
+  );
+
+  return {
+    user: mapDbUser(userData),
+    sessionToken: token,
+    categories,
+    transactions,
+    googleClientId,
+  };
+}
+
+export async function supabaseLoginWithGoogle(credential: string) {
+  try {
+    const payload = decodeGoogleJwt(credential);
+    const email = payload.email.toLowerCase().trim();
+    const fullName = payload.name || 'Personal Workspace';
+    const avatarUrl = payload.picture || null;
+    const googleSub = payload.sub;
+
+    // Check if user exists by email or google_sub
+    const { data: existingUser } = await supabase
+      .from('user_profiles')
+      .select('*')
+      .or(`email.eq.${email},google_sub.eq.${googleSub}`)
+      .maybeSingle();
+
+    let userRow = existingUser;
+    let isNewUser = false;
+
+    if (!userRow) {
+      isNewUser = true;
+      const { data: inserted, error: insertErr } = await supabase
+        .from('user_profiles')
+        .insert({
+          email,
+          google_sub: googleSub,
+          full_name: fullName,
+          avatar_url: avatarUrl,
+        })
+        .select()
+        .single();
+
+      if (insertErr || !inserted) {
+        return { ok: false, error: 'Could not create user profile in database.' };
+      }
+      userRow = inserted;
+    } else {
+      // Update avatar if changed
+      await supabase
+        .from('user_profiles')
+        .update({
+          avatar_url: avatarUrl || userRow.avatar_url,
+          full_name: userRow.full_name || fullName,
+          google_sub: googleSub,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', userRow.id);
+    }
+
+    const userId = userRow.id;
+
+    // Create session
+    const token = crypto.randomUUID().replace(/-/g, '');
+    const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
+    await supabase.from('sessions').insert({
+      token,
+      user_id: userId,
+      expires_at: expiresAt,
+    });
+
+    // Categories
+    let categories: Category[] = [];
+    if (isNewUser) {
+      categories = await seedDefaultCategories(userId);
+    } else {
+      const { data: catRows } = await supabase
+        .from('categories')
+        .select('*')
+        .eq('user_id', userId)
+        .order('name', { ascending: true });
+      categories = (catRows || []).map(mapDbCategory);
+      if (categories.length === 0) {
+        categories = await seedDefaultCategories(userId);
+      }
+    }
+
+    // Transactions
+    const { data: txRows } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('transaction_date', { ascending: false });
+
+    const transactions = (txRows || []).map((row) =>
+      mapDbTransaction(row, categories)
+    );
+
+    return {
+      ok: true,
+      user: mapDbUser(userRow),
+      sessionToken: token,
+      categories,
+      transactions,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Google authentication failed',
+    };
+  }
+}
+
+export async function supabaseRegister(email: string, fullName: string, pass: string) {
+  try {
+    const cleanEmail = email.toLowerCase().trim();
+    const hash = await hashPassword(pass);
+
+    const { data: existing } = await supabase
+      .from('user_profiles')
+      .select('id')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (existing) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+
+    const { data: newUser, error: insertErr } = await supabase
+      .from('user_profiles')
+      .insert({
+        email: cleanEmail,
+        password_hash: hash,
+        full_name: fullName.trim() || 'Personal Workspace',
+      })
+      .select()
+      .single();
+
+    if (insertErr || !newUser) {
+      return { ok: false, error: 'Could not create account.' };
+    }
+
+    const userId = newUser.id;
+    const token = crypto.randomUUID().replace(/-/g, '');
+    const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
+    await supabase.from('sessions').insert({
+      token,
+      user_id: userId,
+      expires_at: expiresAt,
+    });
+
+    const categories = await seedDefaultCategories(userId);
+
+    return {
+      ok: true,
+      user: mapDbUser(newUser),
+      sessionToken: token,
+      categories,
+      transactions: [],
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Registration failed',
+    };
+  }
+}
+
+export async function supabaseLogin(email: string, pass: string) {
+  try {
+    const cleanEmail = email.toLowerCase().trim();
+    const hash = await hashPassword(pass);
+
+    const { data: userRow } = await supabase
+      .from('user_profiles')
+      .select('*')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (!userRow || userRow.password_hash !== hash) {
+      return { ok: false, error: 'Invalid email or password.' };
+    }
+
+    const userId = userRow.id;
+    const token = crypto.randomUUID().replace(/-/g, '');
+    const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
+    await supabase.from('sessions').insert({
+      token,
+      user_id: userId,
+      expires_at: expiresAt,
+    });
+
+    const { data: catRows } = await supabase
+      .from('categories')
+      .select('*')
+      .eq('user_id', userId)
+      .order('name', { ascending: true });
+
+    let categories = (catRows || []).map(mapDbCategory);
+    if (categories.length === 0) {
+      categories = await seedDefaultCategories(userId);
+    }
+
+    const { data: txRows } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('transaction_date', { ascending: false });
+
+    const transactions = (txRows || []).map((row) =>
+      mapDbTransaction(row, categories)
+    );
+
+    return {
+      ok: true,
+      user: mapDbUser(userRow),
+      sessionToken: token,
+      categories,
+      transactions,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Login failed',
+    };
+  }
+}
+
+export async function supabaseCreateExpense(
+  userId: string,
+  input: CreateExpenseInput,
+  categories: Category[]
+) {
+  const { data, error } = await supabase
+    .from('transactions')
+    .insert({
+      user_id: userId,
+      type: 'expense',
+      title: input.title.trim(),
+      amount_paise: input.amountPaise,
+      transaction_date: input.transactionDate,
+      category_id: input.categoryId,
+      payment_method: input.paymentMethod || null,
+      meal_slot: input.mealSlot || null,
+      notes: input.notes || null,
+    })
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Could not save expense' };
+  }
+  return { ok: true, transaction: mapDbTransaction(data, categories) };
+}
+
+export async function supabaseCreateIncome(
+  userId: string,
+  input: CreateIncomeInput,
+  categories: Category[]
+) {
+  const { data, error } = await supabase
+    .from('transactions')
+    .insert({
+      user_id: userId,
+      type: 'income',
+      title: (input.title && input.title.trim()) || input.incomeSource.trim(),
+      amount_paise: input.amountPaise,
+      transaction_date: input.transactionDate,
+      income_source: input.incomeSource.trim(),
+      payment_method: input.paymentMethod || null,
+      notes: input.notes || null,
+    })
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Could not save income' };
+  }
+  return { ok: true, transaction: mapDbTransaction(data, categories) };
+}
+
+export async function supabaseUpdateTransaction(
+  id: string,
+  input: UpdateTransactionInput,
+  categories: Category[]
+) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const updates: Record<string, any> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (input.title !== undefined) updates.title = input.title.trim();
+  if (input.amountPaise !== undefined) updates.amount_paise = input.amountPaise;
+  if (input.transactionDate !== undefined) updates.transaction_date = input.transactionDate;
+  if (input.categoryId !== undefined) updates.category_id = input.categoryId;
+  if (input.incomeSource !== undefined) updates.income_source = input.incomeSource;
+  if (input.paymentMethod !== undefined) updates.payment_method = input.paymentMethod;
+  if (input.mealSlot !== undefined) updates.meal_slot = input.mealSlot;
+  if (input.notes !== undefined) updates.notes = input.notes;
+
+  const { data, error } = await supabase
+    .from('transactions')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Could not update transaction' };
+  }
+  return { ok: true, transaction: mapDbTransaction(data, categories) };
+}
+
+export async function supabaseDeleteTransaction(id: string) {
+  const { error } = await supabase.from('transactions').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export async function supabaseCreateCategory(
+  userId: string,
+  input: CreateCategoryInput
+) {
+  const slug = slugifyCategoryName(input.name);
+  const { data, error } = await supabase
+    .from('categories')
+    .insert({
+      user_id: userId,
+      name: input.name.trim(),
+      slug,
+      color: input.color,
+      icon: input.icon,
+      type: 'expense',
+      monthly_budget_paise: input.monthlyBudgetPaise || null,
+      is_default: false,
+      is_archived: false,
+    })
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Could not create category' };
+  }
+  return { ok: true, category: mapDbCategory(data) };
+}
+
+export async function supabaseUpdateCategory(
+  id: string,
+  input: UpdateCategoryInput
+) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const updates: Record<string, any> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (input.name !== undefined) {
+    updates.name = input.name.trim();
+    updates.slug = slugifyCategoryName(input.name);
+  }
+  if (input.color !== undefined) updates.color = input.color;
+  if (input.icon !== undefined) updates.icon = input.icon;
+  if (input.monthlyBudgetPaise !== undefined) updates.monthly_budget_paise = input.monthlyBudgetPaise;
+  if (input.isArchived !== undefined) updates.is_archived = input.isArchived;
+
+  const { data, error } = await supabase
+    .from('categories')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Could not update category' };
+  }
+  return { ok: true, category: mapDbCategory(data) };
+}
+
+export async function supabaseDeleteCategory(id: string, reassignToId?: string) {
+  if (reassignToId) {
+    await supabase
+      .from('transactions')
+      .update({ category_id: reassignToId })
+      .eq('category_id', id);
+  }
+  const { error } = await supabase.from('categories').delete().eq('id', id);
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export async function supabaseUpdateProfile(
+  userId: string,
+  updates: Partial<UserProfile>
+) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const dbUpdates: Record<string, any> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (updates.fullName !== undefined) dbUpdates.full_name = updates.fullName;
+  if (updates.currency !== undefined) dbUpdates.currency = updates.currency;
+  if (updates.numberFormat !== undefined) dbUpdates.number_format = updates.numberFormat;
+  if (updates.dateFormat !== undefined) dbUpdates.date_format = updates.dateFormat;
+  if (updates.theme !== undefined) dbUpdates.theme = updates.theme;
+  if (updates.openingBalancePaise !== undefined) dbUpdates.opening_balance_paise = updates.openingBalancePaise;
+  if (updates.openingBalanceDate !== undefined) dbUpdates.opening_balance_date = updates.openingBalanceDate;
+  if (updates.quickExpenseSuggestions !== undefined) {
+    dbUpdates.quick_expense_json = updates.quickExpenseSuggestions;
+  }
+  if (updates.incomeSources !== undefined) {
+    dbUpdates.income_sources_json = updates.incomeSources;
+  }
+  if (updates.enablePaymentMethod !== undefined) {
+    dbUpdates.enable_payment_method = updates.enablePaymentMethod;
+  }
+  if (updates.enableDepositMethod !== undefined) {
+    dbUpdates.enable_deposit_method = updates.enableDepositMethod;
+  }
+  if (updates.paymentMethods !== undefined) {
+    dbUpdates.payment_methods_json = updates.paymentMethods;
+  }
+
+  const { data, error } = await supabase
+    .from('user_profiles')
+    .update(dbUpdates)
+    .eq('id', userId)
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || 'Could not update profile' };
+  }
+  return { ok: true, user: mapDbUser(data) };
+}
+
+export async function supabaseResetData(userId: string) {
+  await supabase.from('transactions').delete().eq('user_id', userId);
+  await supabase.from('categories').delete().eq('user_id', userId);
+  const categories = await seedDefaultCategories(userId);
+  return { ok: true, categories };
+}
+
+export async function supabaseLogout(token: string) {
+  await supabase.from('sessions').delete().eq('token', token);
+}
