@@ -279,9 +279,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-24 sm:pb-28 lg:pb-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 bg-[#FAF8F5]/90 dark:bg-[#0C0D10]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 px-3 sm:px-8 py-2.5 sm:py-3.5">
+        <header className="sticky top-0 z-30 bg-[#FAF8F5]/90 dark:bg-[#0C0D10]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 px-3 sm:px-8 py-2.5 sm:py-3.5 pt-safe">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
@@ -454,30 +454,81 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       )}
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar with Center Quick Add Action */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#12141A]/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 px-2 py-1.5 flex items-center justify-around"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#12141A]/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 px-3 pt-2 pb-safe-nav flex items-center justify-around shadow-elevated"
       >
-        {NAV_ITEMS.slice(0, 5).map((item) => {
-          const Icon = item.icon;
-          const active = activePage === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActivePage(item.id)}
-              className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[11px] font-medium transition-colors ${
-                active
-                  ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                  : 'text-stone-500 dark:text-stone-400'
-              }`}
-            >
-              <Icon className="w-4 h-4 mb-0.5" />
-              <span>{item.shortLabel}</span>
-            </button>
-          );
-        })}
+        {/* 1. Home / Dashboard */}
+        <button
+          type="button"
+          onClick={() => setActivePage('dashboard')}
+          className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[11px] font-medium transition-transform active:scale-95 ${
+            activePage === 'dashboard'
+              ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+              : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
+          }`}
+        >
+          <LayoutDashboard className="w-5 h-5 mb-0.5" />
+          <span>Home</span>
+        </button>
+
+        {/* 2. Expenses */}
+        <button
+          type="button"
+          onClick={() => setActivePage('expenses')}
+          className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[11px] font-medium transition-transform active:scale-95 ${
+            activePage === 'expenses'
+              ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+              : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
+          }`}
+        >
+          <ArrowUpRight className="w-5 h-5 mb-0.5" />
+          <span>Expenses</span>
+        </button>
+
+        {/* 3. Center Thumb-Zone Quick Add Expense Button */}
+        <button
+          type="button"
+          onClick={() => openAddExpense()}
+          aria-label="Add new expense"
+          className="flex flex-col items-center justify-center -mt-6 group"
+        >
+          <div className="w-13 h-13 p-3 rounded-full bg-stone-900 dark:bg-emerald-600 text-white shadow-elevated hover:bg-stone-800 dark:hover:bg-emerald-500 transition-all duration-200 transform group-active:scale-90 flex items-center justify-center ring-4 ring-white dark:ring-[#12141A]">
+            <Plus className="w-6 h-6 stroke-[2.5]" />
+          </div>
+          <span className="text-[10px] font-semibold text-stone-700 dark:text-stone-300 mt-1">
+            Add
+          </span>
+        </button>
+
+        {/* 4. Transaction Ledger */}
+        <button
+          type="button"
+          onClick={() => setActivePage('transactions')}
+          className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[11px] font-medium transition-transform active:scale-95 ${
+            activePage === 'transactions'
+              ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+              : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
+          }`}
+        >
+          <ListOrdered className="w-5 h-5 mb-0.5" />
+          <span>Ledger</span>
+        </button>
+
+        {/* 5. More / Navigation Menu */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[11px] font-medium transition-transform active:scale-95 ${
+            mobileMenuOpen
+              ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+              : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
+          }`}
+        >
+          <Menu className="w-5 h-5 mb-0.5" />
+          <span>More</span>
+        </button>
       </nav>
     </div>
   );

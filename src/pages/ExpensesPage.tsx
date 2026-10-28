@@ -258,7 +258,7 @@ export const ExpensesPage: React.FC = () => {
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
               placeholder="Spend for (e.g., Lunch, Petrol)"
-              className="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
+              className="w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
             />
           </div>
 
@@ -276,7 +276,7 @@ export const ExpensesPage: React.FC = () => {
               value={quickAmount}
               onChange={(e) => setQuickAmount(e.target.value)}
               placeholder="Amount"
-              className="w-full pl-7 pr-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold tabular-nums bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
+              className="w-full pl-7 pr-3 py-2.5 rounded-xl text-base sm:text-sm font-semibold tabular-nums bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
             />
           </div>
 
@@ -288,7 +288,7 @@ export const ExpensesPage: React.FC = () => {
               id="quick-exp-category"
               value={effectiveQuickCategoryId}
               onChange={(e) => setQuickCategoryId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl text-xs sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none"
+              className="w-full px-3 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none"
             >
               {activeCategories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -470,7 +470,7 @@ export const ExpensesPage: React.FC = () => {
                 }}
                 placeholder="Search by title, category, note, or payment…"
                 aria-label="Search expenses"
-                className="w-full pl-9 pr-8 py-2 rounded-xl text-xs sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
+                className="w-full pl-9 pr-8 py-2 rounded-xl text-base sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
               />
               {search && (
                 <button
@@ -651,100 +651,177 @@ export const ExpensesPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-stone-200/80 dark:border-stone-800 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 bg-stone-50/60 dark:bg-[#181B22]">
-                  <th className="py-3 px-4">Spend For / Title</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Expense Date</th>
-                  <th className="py-3 px-4">Payment</th>
-                  <th className="py-3 px-4 text-right">Amount</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800/80 text-sm">
-                {paginatedExpenses.map((tx) => (
-                  <tr
-                    key={tx.id}
-                    className="hover:bg-stone-50/80 dark:hover:bg-stone-800/30 transition-colors"
-                  >
-                    <td className="py-3.5 px-4">
-                      <p className="font-semibold text-stone-900 dark:text-stone-100">
+          <>
+            {/* Mobile View: Stacked Expense Touch Cards */}
+            <div className="md:hidden divide-y divide-stone-100 dark:divide-stone-800/80">
+              {paginatedExpenses.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="p-3.5 flex items-start justify-between gap-3 active:bg-stone-50/80 dark:active:bg-[#1A1D24] transition-colors"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <CategoryIcon
+                      name={tx.categoryIcon || 'Layers'}
+                      color={tx.categoryColor || '#64748B'}
+                      withBadge
+                      badgeSize="md"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
                         {tx.title}
                       </p>
-                      {tx.notes && (
-                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
-                          {tx.notes}
-                        </p>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-2">
-                          <CategoryIcon
-                            name={tx.categoryIcon || 'Layers'}
-                            color={tx.categoryColor || '#64748B'}
-                            withBadge
-                            badgeSize="sm"
-                          />
-                          <span className="text-xs font-medium text-stone-700 dark:text-stone-300">
-                            {tx.categoryName || 'Uncategorized'}
-                          </span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                        <span className="font-medium text-stone-700 dark:text-stone-300">
+                          {tx.categoryName || 'Uncategorized'}
                         </span>
                         {tx.mealSlot && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
-                            {MEAL_SLOT_LABELS[tx.mealSlot] || tx.mealSlot}
-                          </span>
+                          <>
+                            <span>•</span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                              {MEAL_SLOT_LABELS[tx.mealSlot] || tx.mealSlot}
+                            </span>
+                          </>
+                        )}
+                        <span>•</span>
+                        <span>{formatDate(tx.transactionDate)}</span>
+                        {tx.paymentMethod && (
+                          <>
+                            <span>•</span>
+                            <span>{tx.paymentMethod}</span>
+                          </>
                         )}
                       </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
-                      <div>{formatDate(tx.transactionDate)}</div>
-                      <div
-                        className="text-[10px] text-stone-400"
-                        title={`Recorded in DB at ${tx.createdAt}`}
-                      >
-                        Logged {new Date(tx.createdAt).toLocaleDateString()}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                      {tx.paymentMethod ? (
-                        <span className="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
-                          {tx.paymentMethod}
-                        </span>
-                      ) : (
-                        '—'
+                      {tx.notes && (
+                        <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 line-clamp-1 italic">
+                          "{tx.notes}"
+                        </p>
                       )}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <span className="text-sm font-bold tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
                       -{formatCurrency(tx.amountPaise)}
-                    </td>
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditExpense(tx)}
-                          aria-label={`Edit ${tx.title}`}
-                          className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingTx(tx)}
-                          aria-label={`Delete ${tx.title}`}
-                          className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditExpense(tx)}
+                        aria-label={`Edit ${tx.title}`}
+                        className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 active:bg-stone-200 dark:active:bg-stone-700 transition-colors"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingTx(tx)}
+                        aria-label={`Delete ${tx.title}`}
+                        className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 active:bg-rose-50 dark:active:bg-rose-950/40 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop View: Full Data Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-stone-200/80 dark:border-stone-800 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 bg-stone-50/60 dark:bg-[#181B22]">
+                    <th className="py-3 px-4">Spend For / Title</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Expense Date</th>
+                    <th className="py-3 px-4">Payment</th>
+                    <th className="py-3 px-4 text-right">Amount</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800/80 text-sm">
+                  {paginatedExpenses.map((tx) => (
+                    <tr
+                      key={tx.id}
+                      className="hover:bg-stone-50/80 dark:hover:bg-stone-800/30 transition-colors"
+                    >
+                      <td className="py-3.5 px-4">
+                        <p className="font-semibold text-stone-900 dark:text-stone-100">
+                          {tx.title}
+                        </p>
+                        {tx.notes && (
+                          <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
+                            {tx.notes}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-2">
+                            <CategoryIcon
+                              name={tx.categoryIcon || 'Layers'}
+                              color={tx.categoryColor || '#64748B'}
+                              withBadge
+                              badgeSize="sm"
+                            />
+                            <span className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                              {tx.categoryName || 'Uncategorized'}
+                            </span>
+                          </span>
+                          {tx.mealSlot && (
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
+                              {MEAL_SLOT_LABELS[tx.mealSlot] || tx.mealSlot}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
+                        <div>{formatDate(tx.transactionDate)}</div>
+                        <div
+                          className="text-[10px] text-stone-400"
+                          title={`Recorded in DB at ${tx.createdAt}`}
+                        >
+                          Logged {new Date(tx.createdAt).toLocaleDateString()}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-400 whitespace-nowrap">
+                        {tx.paymentMethod ? (
+                          <span className="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
+                            {tx.paymentMethod}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-bold tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
+                        -{formatCurrency(tx.amountPaise)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditExpense(tx)}
+                            aria-label={`Edit ${tx.title}`}
+                            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingTx(tx)}
+                            aria-label={`Delete ${tx.title}`}
+                            className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Pagination Footer */}

@@ -320,14 +320,19 @@ export const ExpenseModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-stone-950/55 backdrop-blur-[2px] overflow-y-auto"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-950/60 backdrop-blur-[2px] overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="expense-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl sm:rounded-3xl bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-800 shadow-elevated overflow-visible my-auto sm:my-8">
+      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14161B] border-t sm:border border-stone-200 dark:border-stone-800 shadow-elevated flex flex-col max-h-[92vh] sm:max-h-[90vh] my-0 sm:my-8">
+        {/* Mobile Drag Indicator */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+          <span className="w-10 h-1 rounded-full bg-stone-300 dark:bg-stone-700" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-stone-200/80 dark:border-stone-800">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 dark:border-stone-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
             <h2
@@ -347,7 +352,7 @@ export const ExpenseModal: React.FC = () => {
           </button>
         </div>
 
-        <form onSubmit={(e) => handleSubmit(e, false)} className="p-4 sm:p-6 space-y-4 sm:space-y-5" noValidate>
+        <form onSubmit={(e) => handleSubmit(e, false)} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 overscroll-contain" noValidate>
           {/* Quick-Entry Chips (when adding new) */}
           {!isEditing && (
             <div>
@@ -413,7 +418,7 @@ export const ExpenseModal: React.FC = () => {
                   setDuplicateWarning(null);
                 }}
                 placeholder="e.g., Lunch, Petrol, Room Rent"
-                className={`w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-[#1C1F26] transition-all ${
+                className={`w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-[#1C1F26] transition-all ${
                   fieldErrors.title
                     ? 'border-rose-400 focus:ring-rose-500/20'
                     : 'border-stone-200 dark:border-stone-700/80 focus:border-stone-900 dark:focus:border-stone-400 focus:ring-stone-900/10'
@@ -456,7 +461,7 @@ export const ExpenseModal: React.FC = () => {
                     setDuplicateWarning(null);
                   }}
                   placeholder="0.00"
-                  className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-semibold tabular-nums bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-[#1C1F26] transition-all ${
+                  className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl text-base sm:text-sm font-semibold tabular-nums bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-[#1C1F26] transition-all ${
                     fieldErrors.amount
                       ? 'border-rose-400 focus:ring-rose-500/20'
                       : 'border-stone-200 dark:border-stone-700/80 focus:border-stone-900 dark:focus:border-stone-400 focus:ring-stone-900/10'
@@ -619,7 +624,7 @@ export const ExpenseModal: React.FC = () => {
                     setTransactionDate(e.target.value);
                     setDuplicateWarning(null);
                   }}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
                 />
               </div>
               {fieldErrors.transactionDate && (
@@ -737,7 +742,7 @@ export const ExpenseModal: React.FC = () => {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add merchant, bill reference, or context…"
-              className="w-full px-3.5 py-2 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
+              className="w-full px-3.5 py-2 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
             />
           </div>
 

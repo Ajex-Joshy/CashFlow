@@ -164,13 +164,18 @@ export const IncomeModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-stone-950/55 backdrop-blur-[2px] overflow-y-auto"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-stone-950/60 backdrop-blur-[2px] overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="income-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl sm:rounded-3xl bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-800 shadow-elevated overflow-hidden my-auto sm:my-8">
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-stone-200/80 dark:border-stone-800">
+      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14161B] border-t sm:border border-stone-200 dark:border-stone-800 shadow-elevated flex flex-col max-h-[92vh] sm:max-h-[90vh] my-0 sm:my-8">
+        {/* Mobile Drag Indicator */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+          <span className="w-10 h-1 rounded-full bg-stone-300 dark:bg-stone-700" />
+        </div>
+
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 dark:border-stone-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             <h2
@@ -190,7 +195,7 @@ export const IncomeModal: React.FC = () => {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5" noValidate>
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 overscroll-contain" noValidate>
           {/* Common Source Suggestions */}
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -241,7 +246,7 @@ export const IncomeModal: React.FC = () => {
               value={incomeSource}
               onChange={(e) => setIncomeSource(e.target.value)}
               placeholder="Or enter a custom income source…"
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             {fieldErrors.incomeSource && (
               <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -281,7 +286,7 @@ export const IncomeModal: React.FC = () => {
                     if (fieldErrors.amount) setFieldErrors({ ...fieldErrors, amount: '' });
                   }}
                   placeholder="0.00"
-                  className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-semibold tabular-nums bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 transition-all ${
+                  className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl text-base sm:text-sm font-semibold tabular-nums bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 transition-all ${
                     fieldErrors.amount
                       ? 'border-rose-400 focus:ring-rose-500/20'
                       : 'border-stone-200 dark:border-stone-700/80 focus:border-emerald-600 focus:ring-emerald-500/20'
@@ -309,7 +314,7 @@ export const IncomeModal: React.FC = () => {
                   type="date"
                   value={transactionDate}
                   onChange={(e) => setTransactionDate(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
               {fieldErrors.transactionDate && (
@@ -334,7 +339,7 @@ export const IncomeModal: React.FC = () => {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={`e.g., ${incomeSource} credit, Client project payout`}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
@@ -402,7 +407,7 @@ export const IncomeModal: React.FC = () => {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Invoice number, tax deduction details, etc."
-              className="w-full px-3.5 py-2 rounded-xl text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="w-full px-3.5 py-2 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
 
