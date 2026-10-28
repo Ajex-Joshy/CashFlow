@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="ledgerly-grad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#000000" flood-opacity="0.15"/>
+    </filter>
+  </defs>
+  <!-- Background with subtle border-radius -->
+  <rect width="512" height="512" rx="128" fill="url(#ledgerly-grad)"/>
+  
+  <!-- Subtle inner card surface -->
+  <rect x="76" y="76" width="360" height="360" rx="72" fill="#ffffff" fill-opacity="0.12"/>
+  
+  <!-- Stylized Cash Flow / Trending Up Icon + Wallet / Rupee symbol motif -->
+  <g filter="url(#shadow)">
+    <!-- Upward Flow / Growth Path -->
+    <path d="M140 340 L220 260 L290 310 L372 190" stroke="#ffffff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Arrowhead -->
+    <path d="M292 190 H372 V270" stroke="#ffffff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  
+  <!-- Subtle Coin dot -->
+  <circle cx="160" cy="180" r="28" fill="#F59E0B"/>
+</svg>
+
