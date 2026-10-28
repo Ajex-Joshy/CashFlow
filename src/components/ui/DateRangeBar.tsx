@@ -27,8 +27,8 @@ export const DateRangeBar: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-[#181B22] border border-stone-200/80 dark:border-stone-800 overflow-x-auto max-w-full">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="no-scrollbar flex items-center gap-1 p-1 rounded-xl bg-stone-200/60 dark:bg-[#181B22] border border-stone-200/80 dark:border-stone-800 overflow-x-auto max-w-full">
         {PRESETS.map((p) => {
           const active = dateRange.preset === p.id && !showCustom;
           return (

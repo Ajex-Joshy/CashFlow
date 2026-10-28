@@ -37,33 +37,40 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
 
-const PAGE_TITLES: Record<NavPage, { title: string; subtitle: string }> = {
+const PAGE_TITLES: Record<NavPage, { title: string; shortTitle: string; subtitle: string }> = {
   dashboard: {
     title: 'Financial Overview',
+    shortTitle: 'Dashboard',
     subtitle: 'Real-time cash flow, period comparisons, and category velocity',
   },
   expenses: {
     title: 'Expense Management',
+    shortTitle: 'Expenses',
     subtitle: 'Rapid daily expense logging, category attribution, and history',
   },
   income: {
     title: 'Income Tracking',
+    shortTitle: 'Income',
     subtitle: 'Salary, freelance, dividends, and custom revenue streams',
   },
   transactions: {
     title: 'Transaction Ledger',
+    shortTitle: 'Ledger',
     subtitle: 'Complete searchable history across all income and expense records',
   },
   categories: {
     title: 'Custom Categories',
+    shortTitle: 'Categories',
     subtitle: 'Manage icons, colors, monthly targets, and safe category reassignment',
   },
   reports: {
     title: 'Reports & Analytics',
+    shortTitle: 'Reports',
     subtitle: 'Multi-period trends, month-over-month comparisons, and CSV exports',
   },
   settings: {
     title: 'Workspace Settings',
+    shortTitle: 'Settings',
     subtitle: 'Currency, Indian numbering format, opening balance, and data controls',
   },
 };
@@ -274,49 +281,50 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 bg-[#FAF8F5]/90 dark:bg-[#0C0D10]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 px-4 sm:px-8 py-3.5">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 bg-[#FAF8F5]/90 dark:bg-[#0C0D10]/90 backdrop-blur-md border-b border-stone-200/80 dark:border-stone-800/80 px-3 sm:px-8 py-2.5 sm:py-3.5">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="lg:hidden p-2 rounded-xl bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200"
+                className="lg:hidden p-2 rounded-xl bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-medium text-stone-400 dark:text-stone-500">
+                <div className="hidden sm:flex items-center gap-2 text-[11px] font-medium text-stone-400 dark:text-stone-500">
                   <span>Ledgerly</span>
                   <span>/</span>
                   <span className="text-stone-600 dark:text-stone-300 capitalize">
                     {activePage}
                   </span>
                 </div>
-                <h1 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-white truncate">
-                  {pageMeta.title}
+                <h1 className="text-base sm:text-xl font-bold text-stone-900 dark:text-white truncate">
+                  <span className="sm:hidden">{pageMeta.shortTitle || pageMeta.title}</span>
+                  <span className="hidden sm:inline">{pageMeta.title}</span>
                 </h1>
               </div>
             </div>
 
             {/* Header Right Actions */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {installPrompt && (
                 <button
                   type="button"
                   onClick={handleInstallClick}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors"
                   title="Install Ledgerly as desktop or mobile App"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Install App</span>
+                  <span>Install App</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => openAddIncome()}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 border border-emerald-200/80 dark:border-emerald-800/70 transition-colors"
+                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 border border-emerald-200/80 dark:border-emerald-800/70 transition-colors"
               >
                 <ArrowDownLeft className="w-4 h-4" />
                 <span>Add Income</span>
@@ -325,10 +333,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <button
                 type="button"
                 onClick={() => openAddExpense()}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 shadow-sm transition-colors"
               >
-                <Plus className="w-4 h-4" />
-                <span>Add Expense</span>
+                <Plus className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Add Expense</span>
+                <span className="sm:hidden font-medium">Expense</span>
               </button>
 
               <button
@@ -336,7 +345,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 onClick={handleToggleTheme}
                 aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
                 title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="p-2 rounded-xl bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+                className="p-2 rounded-xl bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0"
               >
                 {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
