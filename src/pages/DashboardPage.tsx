@@ -505,7 +505,7 @@ export const DashboardPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setActivePage('categories')}
+              onClick={() => setActivePage('budgets')}
               className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
             >
               Manage

@@ -12,3 +12,4 @@ WHERE slug IN ('shopping', 'entertainment', 'subscriptions', 'miscellaneous', 't
 UPDATE public.categories
 SET budget_bucket = 'savings'
 WHERE slug IN ('investments-sip', 'emergency-fund', 'savings');
+

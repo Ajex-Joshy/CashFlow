@@ -2,8 +2,11 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Archive,
+  ArchiveRestore,
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Target,
+  Trash2,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -26,7 +30,12 @@ import { useFinance } from '../context/FinanceContext';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { calculateMonthBudgetSummary, CategoryBudgetMetric } from '../lib/budgeting';
 import { paiseToInputString, parseAmountToPaise } from '../lib/money';
-import { BUDGET_BUCKETS } from '../lib/constants';
+import {
+  BUDGET_BUCKETS,
+  CATEGORY_COLORS,
+  CATEGORY_ICONS,
+  getCategoryBudgetBucket,
+} from '../lib/constants';
 import type { BudgetBucket, Category } from '../types/finance';
 
 function getCurrentMonthISO(): string {
@@ -54,21 +63,42 @@ function shiftMonth(monthIso: string, delta: number): string {
 }
 
 export const BudgetsPage: React.FC = () => {
-  const { categories, transactions, formatCurrency, updateCategory, openAddExpense } =
-    useFinance();
+  const {
+    categories,
+    transactions,
+    formatCurrency,
+    createCategory,
+    updateCategory,
+    deleteOrArchiveCategory,
+    openAddExpense,
+  } = useFinance();
 
   const currentMonthISO = useMemo(() => getCurrentMonthISO(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthISO);
-  const [activeTab, setActiveTab] = useState<'all' | 'needs' | 'wants' | 'savings' | 'overbudget'>(
-    'all'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'all' | 'needs' | 'wants' | 'savings' | 'overbudget' | 'archived'
+  >('all');
 
-  // Quick Inline Budget Editor Modal State
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [budgetInput, setBudgetInput] = useState<string>('');
-  const [bucketInput, setBucketInput] = useState<BudgetBucket>('needs');
-  const [isSavingBudget, setIsSavingBudget] = useState<boolean>(false);
-  const [budgetModalError, setBudgetModalError] = useState<string | null>(null);
+  // Category & Budget Create/Edit Modal State
+  const [editorOpen, setEditorOpen] = useState<boolean>(false);
+  const [editingCat, setEditingCat] = useState<Category | null>(null);
+  const [catName, setCatName] = useState<string>('');
+  const [catColor, setCatColor] = useState<string>(CATEGORY_COLORS[0].value);
+  const [catIcon, setCatIcon] = useState<string>(CATEGORY_ICONS[0]);
+  const [catBudgetInput, setCatBudgetInput] = useState<string>('');
+  const [catBucket, setCatBucket] = useState<BudgetBucket>('needs');
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  // Safe Delete / Reassign Modal State
+  const [deletingCat, setDeletingCat] = useState<Category | null>(null);
+  const [reassignTargetId, setReassignTargetId] = useState<string>('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  // Active vs Archived categories
+  const activeCats = useMemo(() => categories.filter((c) => !c.isArchived), [categories]);
+  const archivedCats = useMemo(() => categories.filter((c) => c.isArchived), [categories]);
 
   // Calculate full budget & pacing summary for the selected month
   const summary = useMemo(
@@ -84,62 +114,130 @@ export const BudgetsPage: React.FC = () => {
     });
   }, [summary.categoryMetrics, activeTab]);
 
-  const handleOpenBudgetEdit = (cat: Category) => {
-    setEditingCategory(cat);
-    setBudgetInput(cat.monthlyBudgetPaise ? paiseToInputString(cat.monthlyBudgetPaise) : '');
-    setBucketInput(cat.budgetBucket || 'needs');
-    setBudgetModalError(null);
+  const openCreateModal = () => {
+    setEditingCat(null);
+    setCatName('');
+    setCatColor(CATEGORY_COLORS[0].value);
+    setCatIcon('Utensils');
+    setCatBudgetInput('');
+    setCatBucket('needs');
+    setEditorError(null);
+    setEditorOpen(true);
   };
 
-  const handleSaveBudget = async (e: React.FormEvent) => {
+  const openEditModal = (cat: Category) => {
+    setEditingCat(cat);
+    setCatName(cat.name);
+    setCatColor(cat.color);
+    setCatIcon(cat.icon);
+    setCatBudgetInput(
+      cat.monthlyBudgetPaise !== null ? paiseToInputString(cat.monthlyBudgetPaise) : ''
+    );
+    setCatBucket(getCategoryBudgetBucket(cat));
+    setEditorError(null);
+    setEditorOpen(true);
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingCategory) return;
-    setBudgetModalError(null);
+    if (isSaving) return;
 
-    let parsedPaise: number | null = null;
-    if (budgetInput.trim()) {
-      parsedPaise = parseAmountToPaise(budgetInput);
-      if (parsedPaise === null || parsedPaise < 0) {
-        setBudgetModalError('Please enter a valid amount (₹0 or more)');
-        return;
-      }
-    }
-
-    setIsSavingBudget(true);
-    const res = await updateCategory(editingCategory.id, {
-      monthlyBudgetPaise: parsedPaise,
-      budgetBucket: bucketInput,
-    });
-    setIsSavingBudget(false);
-
-    if (!res.ok) {
-      setBudgetModalError(res.error || 'Failed to update category budget');
+    if (!catName.trim()) {
+      setEditorError('Please enter a category name.');
       return;
     }
-    setEditingCategory(null);
+
+    let budgetPaise: number | null = null;
+    if (catBudgetInput.trim()) {
+      const parsed = parseAmountToPaise(catBudgetInput, { allowZero: true });
+      if (parsed === null || parsed < 0) {
+        setEditorError('Please enter a valid monthly budget limit or leave blank.');
+        return;
+      }
+      budgetPaise = parsed;
+    }
+
+    setEditorError(null);
+    setIsSaving(true);
+    try {
+      if (editingCat) {
+        const res = await updateCategory(editingCat.id, {
+          name: catName.trim(),
+          color: catColor,
+          icon: catIcon,
+          monthlyBudgetPaise: budgetPaise,
+          budgetBucket: catBucket,
+        });
+        if (!res.ok) {
+          setEditorError(res.error || 'Could not update category');
+          return;
+        }
+      } else {
+        const res = await createCategory({
+          name: catName.trim(),
+          color: catColor,
+          icon: catIcon,
+          monthlyBudgetPaise: budgetPaise,
+          budgetBucket: catBucket,
+        });
+        if (!res.ok) {
+          setEditorError(res.error || 'Could not create category');
+          return;
+        }
+      }
+      setEditorOpen(false);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // Expected percentage of month elapsed (e.g. Day 15 of 30 = 50%)
-  const monthElapsedPercent = Math.round((summary.daysElapsed / summary.daysInMonth) * 100);
+  const initiateDeleteCategory = (cat: Category) => {
+    setDeletingCat(cat);
+    setDeleteError(null);
+    const otherCats = categories.filter((c) => c.id !== cat.id && !c.isArchived);
+    const misc = otherCats.find((c) => c.slug === 'miscellaneous') || otherCats[0];
+    setReassignTargetId(misc?.id || '');
+  };
+
+  const handleConfirmDelete = async (archiveInstead = false) => {
+    if (!deletingCat || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const txCount = deletingCat.transactionCount || 0;
+      const res = await deleteOrArchiveCategory(deletingCat.id, {
+        archiveInstead,
+        reassignToCategoryId: !archiveInstead && txCount > 0 ? reassignTargetId : undefined,
+      });
+      if (!res.ok) {
+        setDeleteError(res.error || 'Could not delete category');
+      } else {
+        setDeletingCat(null);
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-20 sm:pb-8">
-      {/* 1. Header with Month Navigator */}
+      {/* 1. Header with Title, Month Switcher & + New Category Button */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900 dark:text-white flex items-center gap-2">
             <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Target className="w-4 h-4" />
             </span>
-            Monthly Budgets & Pacing
+            Budgets & Categories
           </h1>
           <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            50/30/20 macro allocations, category envelopes, and safe daily spend pacing.
+            Monthly spending targets, 50/30/20 macro allocations, and category management.
           </p>
         </div>
 
-        {/* Month Selector Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Action Controls */}
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          {/* Month Selector */}
           <div className="inline-flex items-center bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 rounded-xl p-1 shadow-xs">
             <button
               type="button"
@@ -166,15 +264,25 @@ export const BudgetsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedMonth(currentMonthISO)}
-              className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold hover:bg-stone-200 dark:hover:bg-stone-700 transition"
+              className="px-3 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold hover:bg-stone-200 dark:hover:bg-stone-700 transition"
             >
               Current Month
             </button>
           )}
+
+          {/* + New Category Button */}
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Category</span>
+          </button>
         </div>
       </div>
 
-      {/* 2. Top Summary KPI Cards (Native Ledgerly Styling) */}
+      {/* 2. Top Summary KPI Cards (Native Ledgerly Design) */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Total Budget vs Spent */}
         <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
@@ -230,17 +338,17 @@ export const BudgetsPage: React.FC = () => {
             </p>
             <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
               {summary.daysRemaining > 0
-                ? `Remaining allowance over ${summary.daysRemaining} days left`
+                ? `Safe pace across ${summary.daysRemaining} days left in month`
                 : 'Month concluded'}
             </p>
           </div>
         </div>
 
-        {/* Overbudget Alerts / Income Buffer */}
+        {/* Budget Health / Envelopes Safe */}
         <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              Budget Health
+              Envelope Health
             </span>
             {summary.overbudgetCount > 0 ? (
               <span className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
@@ -264,22 +372,13 @@ export const BudgetsPage: React.FC = () => {
               )}
             </p>
             <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-              {summary.totalIncomePaise > 0
-                ? `Income: ${formatCurrency(summary.totalIncomePaise)} (${Math.max(
-                    0,
-                    Math.round(
-                      ((summary.totalIncomePaise - summary.totalExpensePaise) /
-                        summary.totalIncomePaise) *
-                        100
-                    )
-                  )}% saved)`
-                : `${summary.categoryMetrics.filter((c) => c.budgetPaise > 0).length} active envelopes`}
+              {activeCats.length} active categories • {summary.categoryMetrics.filter((c) => c.budgetPaise > 0).length} budgeted
             </p>
           </div>
         </div>
       </section>
 
-      {/* 3. Macro 50/30/20 Rule Allocation Bar */}
+      {/* 3. 50/30/20 Macro Allocation Interactive Visual Bar */}
       <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
@@ -290,7 +389,7 @@ export const BudgetsPage: React.FC = () => {
               </span>
             </h2>
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              Actual proportion of your spending this month across financial categories.
+              Proportion of your spending this month across essential Needs, lifestyle Wants, and Wealth/Savings.
             </p>
           </div>
         </div>
@@ -331,7 +430,7 @@ export const BudgetsPage: React.FC = () => {
               {formatCurrency(summary.macroMetrics.needs.actualSpentPaise)}
             </div>
             <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
-              Rent, Mess/Food, Petrol, Bills
+              Rent, Mess/Food, Petrol, Bills, Health
             </p>
           </div>
 
@@ -350,7 +449,7 @@ export const BudgetsPage: React.FC = () => {
               {formatCurrency(summary.macroMetrics.wants.actualSpentPaise)}
             </div>
             <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
-              Dining, Shopping, Movies, Trips
+              Dining, Shopping, Movies, Trips, Subscriptions
             </p>
           </div>
 
@@ -386,7 +485,7 @@ export const BudgetsPage: React.FC = () => {
               : 'bg-white dark:bg-[#14161B] text-stone-600 dark:text-stone-400 border border-stone-200/85 dark:border-stone-800'
           }`}
         >
-          All Envelopes ({summary.categoryMetrics.length})
+          All Categories ({summary.categoryMetrics.length})
         </button>
         <button
           type="button"
@@ -434,186 +533,279 @@ export const BudgetsPage: React.FC = () => {
             Overbudget ({summary.overbudgetCount})
           </button>
         )}
+        {archivedCats.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('archived')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+              activeTab === 'archived'
+                ? 'bg-stone-700 text-white shadow-xs'
+                : 'bg-white dark:bg-[#14161B] text-stone-500 border border-stone-200/85 dark:border-stone-800'
+            }`}
+          >
+            Archived ({archivedCats.length})
+          </button>
+        )}
       </div>
 
-      {/* 5. Category Envelopes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredCategories.map((item) => {
-          const cat = item.category;
-          const hasBudget = item.budgetPaise > 0;
-          const pct = item.percentUsed || 0;
+      {/* 5. Main Category Envelopes Grid */}
+      {activeTab === 'archived' ? (
+        /* Archived Categories View */
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-5 shadow-subtle space-y-4">
+          <div className="flex items-center gap-2">
+            <Archive className="w-4 h-4 text-stone-400" />
+            <h3 className="text-sm font-bold text-stone-900 dark:text-white">
+              Archived Categories ({archivedCats.length})
+            </h3>
+          </div>
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Archived categories are hidden from new expense logging while preserving historical transaction reports.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {archivedCats.map((cat) => (
+              <div
+                key={cat.id}
+                className="p-3.5 rounded-xl bg-stone-50 dark:bg-[#1C1F26] border border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CategoryIcon name={cat.icon} color={cat.color} withBadge badgeSize="sm" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-stone-800 dark:text-stone-200 truncate">
+                      {cat.name}
+                    </p>
+                    <p className="text-[11px] text-stone-400">
+                      {cat.transactionCount || 0} historical tx(s)
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void updateCategory(cat.id, { isArchived: false })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100"
+                >
+                  <ArchiveRestore className="w-3.5 h-3.5" />
+                  Restore
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        /* Active Category Envelopes Grid */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredCategories.map((item) => {
+            const cat = item.category;
+            const hasBudget = item.budgetPaise > 0;
+            const pct = item.percentUsed || 0;
 
-          // Color for progress bar
-          let progressColor = 'bg-emerald-500';
-          let badgeColor =
-            'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+            let progressColor = 'bg-emerald-500';
+            if (item.status === 'overbudget') {
+              progressColor = 'bg-rose-500';
+            } else if (item.status === 'critical') {
+              progressColor = 'bg-amber-500';
+            } else if (item.status === 'caution') {
+              progressColor = 'bg-yellow-500';
+            }
 
-          if (item.status === 'overbudget') {
-            progressColor = 'bg-rose-500';
-            badgeColor =
-              'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800';
-          } else if (item.status === 'critical') {
-            progressColor = 'bg-amber-500';
-            badgeColor =
-              'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-          } else if (item.status === 'caution') {
-            progressColor = 'bg-yellow-500';
-            badgeColor =
-              'bg-yellow-50 dark:bg-yellow-950/60 text-yellow-700 dark:text-yellow-300 border-yellow-200 dark:border-yellow-800';
-          }
+            return (
+              <div
+                key={cat.id}
+                className={`rounded-2xl bg-white dark:bg-[#14161B] border p-4 shadow-subtle flex flex-col justify-between transition group ${
+                  item.status === 'overbudget'
+                    ? 'border-rose-300 dark:border-rose-900/60'
+                    : 'border-stone-200/85 dark:border-stone-800/90'
+                }`}
+              >
+                <div>
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CategoryIcon name={cat.icon} color={cat.color} withBadge badgeSize="md" />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                          {cat.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span
+                            className={`text-[10px] px-1.5 py-0.2 rounded font-medium capitalize ${
+                              item.bucket === 'needs'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                : item.bucket === 'wants'
+                                ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300'
+                                : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
+                            }`}
+                          >
+                            {item.bucket}
+                          </span>
+                          <span className="text-[11px] text-stone-400">•</span>
+                          <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                            {item.transactionCount} {item.transactionCount === 1 ? 'tx' : 'txs'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
 
-          return (
-            <div
-              key={cat.id}
-              className={`rounded-2xl bg-white dark:bg-[#14161B] border p-4 shadow-subtle flex flex-col justify-between transition group ${
-                item.status === 'overbudget'
-                  ? 'border-rose-300 dark:border-rose-900/60'
-                  : 'border-stone-200/85 dark:border-stone-800/90'
-              }`}
-            >
-              <div>
-                {/* Card Header: Category info & quick edit */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CategoryIcon name={cat.icon} color={cat.color} withBadge badgeSize="md" />
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
-                        {cat.name}
-                      </h3>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                    {/* Action buttons: Edit & Delete */}
+                    <div className="flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(cat)}
+                        className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                        title="Edit name, icon, color, or budget"
+                        aria-label={`Edit ${cat.name}`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => initiateDeleteCategory(cat)}
+                        className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                        title="Delete or archive category"
+                        aria-label={`Delete ${cat.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Amount Spend vs Budget */}
+                  <div className="mt-3.5 flex items-baseline justify-between">
+                    <span className="text-base sm:text-lg font-bold text-stone-900 dark:text-white tabular-nums">
+                      {formatCurrency(item.spentPaise)}
+                    </span>
+                    {hasBudget ? (
+                      <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+                        of {formatCurrency(item.budgetPaise)}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(cat)}
+                        className="text-xs text-emerald-600 dark:text-emerald-400 font-medium hover:underline"
+                      >
+                        + Set Budget
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Progress Bar with month pacing indicator */}
+                  {hasBudget ? (
+                    <div className="mt-2 space-y-1.5">
+                      <div className="relative h-2 w-full bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${progressColor} transition-all duration-500`}
+                          style={{ width: `${Math.min(100, pct)}%` }}
+                        />
+                      </div>
+
+                      {/* Progress Subtext */}
+                      <div className="flex items-center justify-between text-[11px]">
                         <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-medium capitalize ${
-                            item.bucket === 'needs'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                              : item.bucket === 'wants'
-                              ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300'
-                              : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
+                          className={`font-semibold ${
+                            item.status === 'overbudget'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-stone-500 dark:text-stone-400'
                           }`}
                         >
-                          {item.bucket}
+                          {pct}% used
                         </span>
-                        <span className="text-[11px] text-stone-400">•</span>
-                        <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                          {item.transactionCount} {item.transactionCount === 1 ? 'tx' : 'txs'}
+
+                        <span
+                          className={`font-medium ${
+                            item.remainingPaise < 0
+                              ? 'text-rose-600 dark:text-rose-400 font-bold'
+                              : 'text-stone-600 dark:text-stone-300'
+                          }`}
+                        >
+                          {item.remainingPaise >= 0
+                            ? `${formatCurrency(item.remainingPaise)} left`
+                            : `${formatCurrency(Math.abs(item.remainingPaise))} over`}
                         </span>
                       </div>
                     </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenBudgetEdit(cat)}
-                    className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
-                    title="Edit monthly budget"
-                    aria-label={`Edit budget for ${cat.name}`}
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Amount Spend vs Budget */}
-                <div className="mt-3.5 flex items-baseline justify-between">
-                  <span className="text-base sm:text-lg font-bold text-stone-900 dark:text-white tabular-nums">
-                    {formatCurrency(item.spentPaise)}
-                  </span>
-                  {hasBudget ? (
-                    <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
-                      of {formatCurrency(item.budgetPaise)}
-                    </span>
                   ) : (
+                    <div className="mt-2 p-2 rounded-xl bg-stone-50 dark:bg-stone-800/40 text-[11px] text-stone-500 dark:text-stone-400 text-center">
+                      No monthly limit set
+                    </div>
+                  )}
+
+                  {/* Quick "+ Log Expense" Footer */}
+                  <div className="mt-3.5 pt-2.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between text-[11px]">
+                    <span className="text-stone-400">Quick action</span>
                     <button
                       type="button"
-                      onClick={() => handleOpenBudgetEdit(cat)}
-                      className="text-xs text-emerald-600 dark:text-emerald-400 font-medium hover:underline"
+                      onClick={() => openAddExpense(cat.id)}
+                      className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
                     >
-                      + Set Limit
+                      + Log expense
                     </button>
-                  )}
+                  </div>
                 </div>
-
-                {/* Progress Bar with month pacing indicator */}
-                {hasBudget ? (
-                  <div className="mt-2 space-y-1.5">
-                    <div className="relative h-2 w-full bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full ${progressColor} transition-all duration-500`}
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
-                    </div>
-
-                    {/* Progress Subtext */}
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span
-                        className={`font-semibold ${
-                          item.status === 'overbudget'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-stone-500 dark:text-stone-400'
-                        }`}
-                      >
-                        {pct}% used
-                      </span>
-
-                      <span
-                        className={`font-medium ${
-                          item.remainingPaise < 0
-                            ? 'text-rose-600 dark:text-rose-400 font-bold'
-                            : 'text-stone-600 dark:text-stone-300'
-                        }`}
-                      >
-                        {item.remainingPaise >= 0
-                          ? `${formatCurrency(item.remainingPaise)} left`
-                          : `${formatCurrency(Math.abs(item.remainingPaise))} over`}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-2 p-2 rounded-xl bg-stone-50 dark:bg-stone-800/40 text-[11px] text-stone-500 dark:text-stone-400 text-center">
-                    No spending target set for this category
-                  </div>
-                )}
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* 6. Quick Budget Editor Modal */}
-      {editingCategory && (
+      {/* 6. Comprehensive Category & Budget Editor Modal */}
+      {editorOpen && (
         <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+          aria-labelledby="cat-modal-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !isSavingBudget) setEditingCategory(null);
+            if (e.target === e.currentTarget && !isSaving) setEditorOpen(false);
           }}
         >
-          <div className="bg-white dark:bg-stone-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden animate-slide-up">
+          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-slide-up">
             <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 dark:border-stone-800">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <h3 className="text-base font-bold text-stone-900 dark:text-white">
-                  Set Budget for {editingCategory.name}
+                <h3 id="cat-modal-title" className="text-base font-bold text-stone-900 dark:text-white">
+                  {editingCat ? `Edit "${editingCat.name}"` : 'Create Expense Category'}
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setEditingCategory(null)}
-                className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800"
+                onClick={() => setEditorOpen(false)}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveBudget} className="p-6 space-y-4">
-              {budgetModalError && (
-                <div className="p-3 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 rounded-xl">
-                  {budgetModalError}
+            <form onSubmit={handleSaveCategory} className="p-6 space-y-4 overflow-y-auto flex-1">
+              {editorError && (
+                <div className="p-3 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl">
+                  {editorError}
                 </div>
               )}
 
-              {/* Monthly Cap in ₹ */}
+              {/* Live Badge Preview + Name */}
+              <div className="flex items-center gap-3.5">
+                <CategoryIcon name={catIcon} color={catColor} withBadge badgeSize="lg" />
+                <div className="flex-1">
+                  <label
+                    htmlFor="cat-name-input"
+                    className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1"
+                  >
+                    Category Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="cat-name-input"
+                    type="text"
+                    value={catName}
+                    onChange={(e) => setCatName(e.target.value)}
+                    placeholder="e.g., Fitness, Groceries, Hostels"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-stone-900"
+                  />
+                </div>
+              </div>
+
+              {/* Monthly Budget Cap */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-300 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1">
                   Monthly Budget Limit (₹)
                 </label>
                 <div className="relative">
@@ -624,30 +816,27 @@ export const BudgetsPage: React.FC = () => {
                     type="number"
                     step="any"
                     min="0"
-                    value={budgetInput}
-                    onChange={(e) => setBudgetInput(e.target.value)}
+                    value={catBudgetInput}
+                    onChange={(e) => setCatBudgetInput(e.target.value)}
                     placeholder="e.g. 5000 (Leave empty for no limit)"
-                    className="w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/50 text-stone-900 dark:text-white font-medium focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-stone-900 text-sm"
+                    className="w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-stone-900"
                   />
                 </div>
-                <p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
-                  This persistent monthly envelope resets automatically on the 1st of every month.
-                </p>
               </div>
 
-              {/* 50/30/20 Classification */}
+              {/* 50 / 30 / 20 Macro Allocation Bucket */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-300 mb-1.5">
-                  50 / 30 / 20 Macro Classification
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                  50 / 30 / 20 Classification
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {BUDGET_BUCKETS.map((b) => (
                     <button
                       key={b.id}
                       type="button"
-                      onClick={() => setBucketInput(b.id)}
+                      onClick={() => setCatBucket(b.id)}
                       className={`p-2.5 rounded-xl border text-center transition ${
-                        bucketInput === b.id
+                        catBucket === b.id
                           ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-bold shadow-xs'
                           : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-400 hover:border-stone-300'
                       }`}
@@ -658,25 +847,180 @@ export const BudgetsPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Color Accent Picker */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+                  Color Accent
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {CATEGORY_COLORS.map((c) => {
+                    const selected = catColor.toLowerCase() === c.value.toLowerCase();
+                    return (
+                      <button
+                        key={c.value}
+                        type="button"
+                        onClick={() => setCatColor(c.value)}
+                        aria-label={c.label}
+                        title={c.label}
+                        className="w-7 h-7 rounded-lg flex items-center justify-center transition-transform hover:scale-105"
+                        style={{ backgroundColor: c.value }}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Icon Picker */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+                  Category Icon
+                </label>
+                <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-h-36 overflow-y-auto p-1.5 border border-stone-200 dark:border-stone-700/80 rounded-xl bg-stone-50/50 dark:bg-stone-850">
+                  {CATEGORY_ICONS.map((iconKey) => {
+                    const selected = catIcon === iconKey;
+                    return (
+                      <button
+                        key={iconKey}
+                        type="button"
+                        onClick={() => setCatIcon(iconKey)}
+                        className={`p-2 rounded-xl flex items-center justify-center transition-colors ${
+                          selected
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                        }`}
+                      >
+                        <CategoryIcon name={iconKey} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Submit / Cancel Buttons */}
-              <div className="pt-2 flex items-center justify-end gap-2.5">
+              <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-stone-100 dark:border-stone-800">
                 <button
                   type="button"
-                  onClick={() => setEditingCategory(null)}
-                  disabled={isSavingBudget}
+                  onClick={() => setEditorOpen(false)}
+                  disabled={isSaving}
                   className="px-4 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingBudget}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition disabled:opacity-50"
+                  disabled={isSaving}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition disabled:opacity-50"
                 >
-                  {isSavingBudget ? 'Saving...' : 'Save Envelope'}
+                  {isSaving ? 'Saving...' : editingCat ? 'Save Changes' : 'Create Category'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 7. Safe Delete / Reassign / Archive Dialog */}
+      {deletingCat && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-cat-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-elevated p-6 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 id="delete-cat-title" className="text-base font-bold text-stone-900 dark:text-white">
+                  Delete &quot;{deletingCat.name}&quot;?
+                </h3>
+                <p className="text-xs text-stone-500">
+                  {deletingCat.transactionCount && deletingCat.transactionCount > 0
+                    ? `This category is linked to ${deletingCat.transactionCount} transaction(s).`
+                    : 'This category has no transactions.'}
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="p-3 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200">
+                {deleteError}
+              </div>
+            )}
+
+            {deletingCat.transactionCount && deletingCat.transactionCount > 0 ? (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+                  To protect your transaction ledger and analytics integrity, you can either archive it or reassign existing transactions.
+                </p>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1">
+                    Reassign {deletingCat.transactionCount} transaction(s) to:
+                  </label>
+                  <select
+                    value={reassignTargetId}
+                    onChange={(e) => setReassignTargetId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
+                  >
+                    {categories
+                      .filter((c) => c.id !== deletingCat.id && !c.isArchived)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmDelete(true)}
+                    disabled={isDeleting}
+                    className="px-3 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs font-semibold hover:bg-stone-100"
+                  >
+                    Archive Category
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmDelete(false)}
+                    disabled={isDeleting || !reassignTargetId}
+                    className="px-3 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {isDeleting ? 'Reassigning...' : 'Reassign & Delete'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+                  Are you sure you want to permanently remove this category?
+                </p>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeletingCat(null)}
+                    disabled={isDeleting}
+                    className="px-4 py-2 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmDelete(false)}
+                    disabled={isDeleting}
+                    className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {isDeleting ? 'Deleting...' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

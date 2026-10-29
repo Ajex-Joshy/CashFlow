@@ -81,8 +81,7 @@ const MainWorkspace: React.FC = () => {
       {activePage === 'expenses' && <ExpensesPage />}
       {activePage === 'income' && <IncomePage />}
       {activePage === 'transactions' && <TransactionsPage />}
-      {activePage === 'categories' && <CategoriesPage />}
-      {activePage === 'budgets' && <BudgetsPage />}
+      {(activePage === 'budgets' || activePage === 'categories') && <BudgetsPage />}
       {activePage === 'networth' && <NetWorthPage />}
       {activePage === 'reports' && <ReportsPage />}
       {activePage === 'settings' && <SettingsPage />}
