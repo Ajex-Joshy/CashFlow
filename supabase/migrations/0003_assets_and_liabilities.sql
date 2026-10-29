@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS public.assets (
   category TEXT NOT NULL CHECK (category IN (
     'bank_account', 'cash', 'emergency_fund', 
     'stocks_mutual_funds', 'provident_fund_epf_ppf', 'fixed_deposit',
-    'gold_precious_metals', 'real_estate', 'vehicle', 'crypto', 'other'
+    'gold_precious_metals', 'real_estate', 'crypto', 'other'
   )),
   institution_or_platform TEXT CHECK (institution_or_platform IS NULL OR char_length(trim(institution_or_platform)) <= 100),
   value_paise BIGINT NOT NULL CHECK (value_paise >= 0),
@@ -59,3 +59,4 @@ BEGIN
     CREATE POLICY "liabilities_access" ON public.liabilities FOR ALL USING (true);
   END IF;
 END $$;
+

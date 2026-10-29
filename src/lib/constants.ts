@@ -236,7 +236,6 @@ export const ASSET_CATEGORIES: AssetCategoryMeta[] = [
   { id: 'provident_fund_epf_ppf', label: 'EPF / PPF / NPS', sublabel: 'Retirement & provident fund', color: '#4F46E5', icon: 'Lock', defaultLiquid: false },
   { id: 'gold_precious_metals', label: 'Gold & SGBs', sublabel: 'Sovereign gold & jewellery', color: '#EAB308', icon: 'Gem', defaultLiquid: false },
   { id: 'real_estate', label: 'Real Estate & Property', sublabel: 'Plot, flat, or building', color: '#0891B2', icon: 'Building2', defaultLiquid: false },
-  { id: 'vehicle', label: 'Vehicle', sublabel: 'Car, bike, or scooter', color: '#2563EB', icon: 'Car', defaultLiquid: false },
   { id: 'crypto', label: 'Cryptocurrency', sublabel: 'Tokens & digital assets', color: '#F97316', icon: 'Coins', defaultLiquid: true },
   { id: 'other', label: 'Other Asset', sublabel: 'Collectibles, loans receivable', color: '#64748B', icon: 'Layers', defaultLiquid: false },
 ];

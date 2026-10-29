@@ -43,7 +43,6 @@ const ASSET_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>
   Lock,
   Gem,
   Building2,
-  Car,
   Coins,
   Layers,
 };

@@ -2,7 +2,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   Banknote,
   Building2,
-  Car,
   Coins,
   Gem,
   Info,
@@ -28,7 +27,6 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Lock,
   Gem,
   Building2,
-  Car,
   Coins,
   Layers,
 };
@@ -361,3 +359,4 @@ export const AssetModal: React.FC = () => {
     </div>
   );
 };
+

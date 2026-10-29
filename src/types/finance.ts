@@ -210,7 +210,6 @@ export type AssetCategory =
   | 'fixed_deposit'
   | 'gold_precious_metals'
   | 'real_estate'
-  | 'vehicle'
   | 'crypto'
   | 'other';
 
