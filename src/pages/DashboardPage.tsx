@@ -788,12 +788,6 @@ export const DashboardPage: React.FC = () => {
                           )}
                           <span>•</span>
                           <span>{formatDate(tx.transactionDate)}</span>
-                          {tx.paymentMethod && (
-                            <>
-                              <span>•</span>
-                              <span>{tx.paymentMethod}</span>
-                            </>
-                          )}
                         </div>
                       </div>
                     </div>

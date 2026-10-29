@@ -20,7 +20,6 @@ import { getTodayLocalISO } from '../lib/money';
 import {
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
-  PAYMENT_METHODS,
   isFoodCategory,
   isMovieCategory,
 } from '../lib/constants';
@@ -78,7 +77,6 @@ export const TransactionsPage: React.FC = () => {
       transactionFilters.type !== 'all' ||
       transactionFilters.categoryId !== 'all' ||
       transactionFilters.mealSlot !== 'all' ||
-      transactionFilters.paymentMethod !== 'all' ||
       transactionFilters.startDate ||
       transactionFilters.endDate
   );
@@ -231,26 +229,6 @@ export const TransactionsPage: React.FC = () => {
                 {MEAL_SLOTS.map((s) => (
                   <option key={s.id} value={s.id}>
                     Food: {s.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by payment method"
-                value={transactionFilters.paymentMethod}
-                onChange={(e) => {
-                  setTransactionFilters((prev) => ({
-                    ...prev,
-                    paymentMethod: e.target.value,
-                  }));
-                  setPage(1);
-                }}
-                className="px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200"
-              >
-                <option value="all">All Payment Modes</option>
-                {PAYMENT_METHODS.map((pm) => (
-                  <option key={pm} value={pm}>
-                    {pm}
                   </option>
                 ))}
               </select>
@@ -444,12 +422,6 @@ export const TransactionsPage: React.FC = () => {
                           )}
                           <span>•</span>
                           <span>{formatDate(tx.transactionDate)}</span>
-                          {tx.paymentMethod && (
-                            <>
-                              <span>•</span>
-                              <span>{tx.paymentMethod}</span>
-                            </>
-                          )}
                         </div>
                         {tx.notes && (
                           <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 line-clamp-1 italic">
@@ -503,7 +475,6 @@ export const TransactionsPage: React.FC = () => {
                     <th className="py-3 px-4">Type</th>
                     <th className="py-3 px-4">Category / Source</th>
                     <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Method</th>
                     <th className="py-3 px-4 text-right">Amount</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -582,9 +553,6 @@ export const TransactionsPage: React.FC = () => {
                         </td>
                         <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-300 whitespace-nowrap">
                           {formatDate(tx.transactionDate)}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                          {tx.paymentMethod || '—'}
                         </td>
                         <td
                           className={`py-3.5 px-4 text-right font-bold tabular-nums whitespace-nowrap ${

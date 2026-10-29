@@ -56,7 +56,6 @@ export const ExpenseModal: React.FC = () => {
   const [title, setTitle] = useState<string>('');
   const [amountInput, setAmountInput] = useState<string>('');
   const [transactionDate, setTransactionDate] = useState<string>(getTodayLocalISO());
-  const [paymentMethod, setPaymentMethod] = useState<string>('UPI');
   const [mealSlot, setMealSlot] = useState<MealSlot>(getDefaultMealSlotByHour());
   const [placeName, setPlaceName] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
@@ -80,15 +79,6 @@ export const ExpenseModal: React.FC = () => {
     return Array.isArray(activeCategories) ? activeCategories : [];
   }, [isEditing, editingTransaction, categories, activeCategories]);
 
-  const showPaymentMethod = Boolean(user?.enablePaymentMethod);
-  const paymentMethodOptions = useMemo(() => {
-    const list =
-      user?.paymentMethods && Array.isArray(user.paymentMethods) && user.paymentMethods.length > 0
-        ? user.paymentMethods
-        : PAYMENT_METHODS;
-    return (list || []).filter((m) => typeof m === 'string' && m.trim().length > 0);
-  }, [user?.paymentMethods]);
-
   useEffect(() => {
     if (!open) return;
 
@@ -103,10 +93,6 @@ export const ExpenseModal: React.FC = () => {
       setTitle(editingTransaction.title);
       setAmountInput(paiseToInputString(editingTransaction.amountPaise));
       setTransactionDate(editingTransaction.transactionDate);
-      setPaymentMethod(
-        editingTransaction.paymentMethod ||
-          (showPaymentMethod ? paymentMethodOptions[0] || 'UPI' : '')
-      );
       setMealSlot(editingTransaction.mealSlot || getDefaultMealSlotByHour());
       setPlaceName(editingTransaction.placeName || '');
       setNotes(editingTransaction.notes || '');
@@ -120,7 +106,6 @@ export const ExpenseModal: React.FC = () => {
       setTitle('');
       setAmountInput('');
       setTransactionDate(getTodayLocalISO());
-      setPaymentMethod(showPaymentMethod ? paymentMethodOptions[0] || 'UPI' : '');
       setMealSlot(getDefaultMealSlotByHour());
       setPlaceName('');
       setNotes('');
@@ -134,8 +119,6 @@ export const ExpenseModal: React.FC = () => {
     editingTransaction,
     defaultCategoryId,
     availableCategories,
-    showPaymentMethod,
-    paymentMethodOptions,
   ]);
 
   // Close category dropdown on outside click
@@ -299,9 +282,6 @@ export const ExpenseModal: React.FC = () => {
     if (!transactionDate || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)) {
       errors.transactionDate = 'Please select a valid expense date.';
     }
-    if (showPaymentMethod && !paymentMethod.trim()) {
-      errors.paymentMethod = 'Please select a payment method.';
-    }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -318,7 +298,6 @@ export const ExpenseModal: React.FC = () => {
         isSelectedFood || isSelectedMovie || placeName.trim()
           ? placeName.trim() || null
           : null;
-      const effectivePaymentMethod = showPaymentMethod ? paymentMethod.trim() : null;
       if (isEditing && editingTransaction) {
         const res = await updateTransaction(editingTransaction.id, {
           type: 'expense',
@@ -326,7 +305,6 @@ export const ExpenseModal: React.FC = () => {
           title: title.trim(),
           amountPaise: parsedPaise!,
           transactionDate,
-          paymentMethod: effectivePaymentMethod,
           mealSlot: effectiveMealSlot,
           placeName: effectivePlaceName,
           notes: notes.trim() || null,
@@ -342,7 +320,6 @@ export const ExpenseModal: React.FC = () => {
           title: title.trim(),
           amountPaise: parsedPaise!,
           transactionDate,
-          paymentMethod: effectivePaymentMethod,
           mealSlot: effectiveMealSlot,
           placeName: effectivePlaceName,
           notes: notes.trim() || null,
@@ -852,56 +829,6 @@ export const ExpenseModal: React.FC = () => {
                   );
                 })}
               </div>
-            </div>
-          )}
-
-          {/* Payment Method Pills (shown & required only when enabled in Settings) */}
-          {showPaymentMethod && (
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-                  Payment Method <span className="text-rose-500">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeExpenseModal();
-                    setActivePage('settings');
-                  }}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-                >
-                  Customize
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {paymentMethodOptions.map((method) => {
-                  const active = paymentMethod === method;
-                  return (
-                    <button
-                      key={method}
-                      type="button"
-                      onClick={() => {
-                        setPaymentMethod(method);
-                        if (fieldErrors.paymentMethod) {
-                          setFieldErrors({ ...fieldErrors, paymentMethod: '' });
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                        active
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-stone-50/80 dark:bg-[#1C1F26] text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700/80 hover:bg-stone-100 dark:hover:bg-stone-800'
-                      }`}
-                    >
-                      {method}
-                    </button>
-                  );
-                })}
-              </div>
-              {fieldErrors.paymentMethod && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {fieldErrors.paymentMethod}
-                </p>
-              )}
             </div>
           )}
 

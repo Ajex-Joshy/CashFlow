@@ -46,15 +46,6 @@ export const IncomeModal: React.FC = () => {
     );
   }, [user?.quickIncomeSuggestions]);
 
-  const showDepositMethod = Boolean(user?.enableDepositMethod);
-  const paymentMethodOptions = useMemo(() => {
-    const list =
-      user?.paymentMethods && Array.isArray(user.paymentMethods) && user.paymentMethods.length > 0
-        ? user.paymentMethods
-        : PAYMENT_METHODS;
-    return (list || []).filter((m) => typeof m === 'string' && m.trim().length > 0);
-  }, [user?.paymentMethods]);
-
   const { open, editingTransaction } = incomeModal;
   const isEditing = Boolean(editingTransaction);
 
@@ -62,7 +53,6 @@ export const IncomeModal: React.FC = () => {
   const [incomeSource, setIncomeSource] = useState<string>('Salary');
   const [amountInput, setAmountInput] = useState<string>('');
   const [transactionDate, setTransactionDate] = useState<string>(getTodayLocalISO());
-  const [paymentMethod, setPaymentMethod] = useState<string>('Bank Transfer');
   const [notes, setNotes] = useState<string>('');
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -85,24 +75,19 @@ export const IncomeModal: React.FC = () => {
       setIncomeSource(editingTransaction.incomeSource || incomeSourceOptions[0] || 'Salary');
       setAmountInput(paiseToInputString(editingTransaction.amountPaise));
       setTransactionDate(editingTransaction.transactionDate);
-      setPaymentMethod(
-        editingTransaction.paymentMethod ||
-          (showDepositMethod ? paymentMethodOptions[0] || 'Bank Transfer' : '')
-      );
       setNotes(editingTransaction.notes || '');
     } else {
       setTitle('');
       setIncomeSource(incomeSourceOptions[0] || 'Salary');
       setAmountInput('');
       setTransactionDate(getTodayLocalISO());
-      setPaymentMethod(showDepositMethod ? paymentMethodOptions[0] || 'Bank Transfer' : '');
       setNotes('');
     }
 
     setTimeout(() => {
       titleInputRef.current?.focus();
     }, 40);
-  }, [open, editingTransaction, incomeSourceOptions, showDepositMethod, paymentMethodOptions]);
+  }, [open, editingTransaction, incomeSourceOptions]);
 
   useEffect(() => {
     if (!open) return;
@@ -152,10 +137,6 @@ export const IncomeModal: React.FC = () => {
     if (!transactionDate || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)) {
       errors.transactionDate = 'Please select a valid income date.';
     }
-    if (showDepositMethod && !paymentMethod.trim()) {
-      errors.paymentMethod = 'Please select a deposit method.';
-    }
-
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -166,7 +147,6 @@ export const IncomeModal: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const effectivePaymentMethod = showDepositMethod ? paymentMethod.trim() : null;
       if (isEditing && editingTransaction) {
         const res = await updateTransaction(editingTransaction.id, {
           type: 'income',
@@ -174,7 +154,6 @@ export const IncomeModal: React.FC = () => {
           incomeSource: incomeSource.trim(),
           amountPaise: parsedPaise!,
           transactionDate,
-          paymentMethod: effectivePaymentMethod,
           notes: notes.trim() || null,
         });
         if (!res.ok) {
@@ -188,7 +167,6 @@ export const IncomeModal: React.FC = () => {
           incomeSource: incomeSource.trim(),
           amountPaise: parsedPaise!,
           transactionDate,
-          paymentMethod: effectivePaymentMethod,
           notes: notes.trim() || null,
         });
         if (!res.ok) {
@@ -469,55 +447,6 @@ export const IncomeModal: React.FC = () => {
           </div>
 
           {/* 4. Deposit Mode (shown & required only when enabled in Settings) */}
-          {showDepositMethod && (
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-                  Deposit Method <span className="text-emerald-600">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeIncomeModal();
-                    setActivePage('settings');
-                  }}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-                >
-                  Customize
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {paymentMethodOptions.map((method) => {
-                  const active = paymentMethod === method;
-                  return (
-                    <button
-                      key={method}
-                      type="button"
-                      onClick={() => {
-                        setPaymentMethod(method);
-                        if (fieldErrors.paymentMethod) {
-                          setFieldErrors((prev) => ({ ...prev, paymentMethod: '' }));
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                        active
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-stone-50/80 dark:bg-[#1C1F26] text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700/80 hover:bg-stone-100 dark:hover:bg-stone-800'
-                      }`}
-                    >
-                      {method}
-                    </button>
-                  );
-                })}
-              </div>
-              {fieldErrors.paymentMethod && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {fieldErrors.paymentMethod}
-                </p>
-              )}
-            </div>
-          )}
-
           {/* 5. Notes */}
           <div>
             <label

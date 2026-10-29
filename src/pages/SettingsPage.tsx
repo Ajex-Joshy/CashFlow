@@ -126,20 +126,6 @@ export const SettingsPage: React.FC = () => {
   const [editingSourceIndex, setEditingSourceIndex] = useState<number | null>(null);
   const [incomeSourceError, setIncomeSourceError] = useState<string | null>(null);
 
-  // Payment & Deposit Method Tracking Toggles & Customization
-  const [enablePaymentMethod, setEnablePaymentMethod] = useState<boolean>(
-    Boolean(user?.enablePaymentMethod)
-  );
-  const [enableDepositMethod, setEnableDepositMethod] = useState<boolean>(
-    Boolean(user?.enableDepositMethod)
-  );
-  const [paymentMethods, setPaymentMethods] = useState<string[]>(
-    user?.paymentMethods?.length ? user.paymentMethods : PAYMENT_METHODS
-  );
-  const [newPaymentMethod, setNewPaymentMethod] = useState('');
-  const [editingMethodIndex, setEditingMethodIndex] = useState<number | null>(null);
-  const [paymentMethodError, setPaymentMethodError] = useState<string | null>(null);
-
   const [saving, setSaving] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
@@ -295,11 +281,6 @@ export const SettingsPage: React.FC = () => {
     );
     setIncomeSources(
       user.incomeSources?.length ? user.incomeSources : INCOME_SOURCES
-    );
-    setEnablePaymentMethod(Boolean(user.enablePaymentMethod));
-    setEnableDepositMethod(Boolean(user.enableDepositMethod));
-    setPaymentMethods(
-      user.paymentMethods?.length ? user.paymentMethods : PAYMENT_METHODS
     );
   }, [user]);
 
@@ -540,84 +521,6 @@ export const SettingsPage: React.FC = () => {
     await handleSaveIncomeSources(INCOME_SOURCES);
   };
 
-  const handleTogglePaymentMethod = async (enabled: boolean) => {
-    setEnablePaymentMethod(enabled);
-    await updateProfile({ enablePaymentMethod: enabled });
-  };
-
-  const handleToggleDepositMethod = async (enabled: boolean) => {
-    setEnableDepositMethod(enabled);
-    await updateProfile({ enableDepositMethod: enabled });
-  };
-
-  const handleSavePaymentMethods = async (nextMethods: string[]) => {
-    setPaymentMethods(nextMethods);
-    await updateProfile({ paymentMethods: nextMethods });
-  };
-
-  const handleAddOrUpdatePaymentMethod = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newPaymentMethod.trim();
-    if (!trimmed) {
-      setPaymentMethodError('Please enter a payment method name.');
-      return;
-    }
-    if (trimmed.length > 35) {
-      setPaymentMethodError('Method name must be 35 characters or fewer.');
-      return;
-    }
-    const duplicateIdx = paymentMethods.findIndex(
-      (m, idx) =>
-        idx !== editingMethodIndex && m.toLowerCase() === trimmed.toLowerCase()
-    );
-    if (duplicateIdx !== -1) {
-      setPaymentMethodError(`"${trimmed}" already exists in the list.`);
-      return;
-    }
-
-    setPaymentMethodError(null);
-    let nextMethods: string[];
-    if (editingMethodIndex !== null) {
-      nextMethods = paymentMethods.map((m, idx) =>
-        idx === editingMethodIndex ? trimmed : m
-      );
-      setEditingMethodIndex(null);
-    } else {
-      nextMethods = [...paymentMethods, trimmed];
-    }
-    setNewPaymentMethod('');
-    await handleSavePaymentMethods(nextMethods);
-  };
-
-  const handleStartEditPaymentMethod = (index: number) => {
-    const m = paymentMethods[index];
-    if (!m) return;
-    setEditingMethodIndex(index);
-    setNewPaymentMethod(m);
-    setPaymentMethodError(null);
-  };
-
-  const handleDeletePaymentMethod = async (index: number) => {
-    if (paymentMethods.length <= 1) {
-      setPaymentMethodError('Keep at least one payment method option.');
-      return;
-    }
-    const nextMethods = paymentMethods.filter((_, idx) => idx !== index);
-    if (editingMethodIndex === index) {
-      setEditingMethodIndex(null);
-      setNewPaymentMethod('');
-    }
-    setPaymentMethodError(null);
-    await handleSavePaymentMethods(nextMethods);
-  };
-
-  const handleRestoreDefaultPaymentMethods = async () => {
-    setEditingMethodIndex(null);
-    setNewPaymentMethod('');
-    setPaymentMethodError(null);
-    await handleSavePaymentMethods(PAYMENT_METHODS);
-  };
-
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
@@ -639,9 +542,8 @@ export const SettingsPage: React.FC = () => {
         quickExpenseSuggestions: quickSuggestions,
         quickIncomeSuggestions: quickIncomeSuggestions,
         incomeSources,
-        enablePaymentMethod,
-        enableDepositMethod,
-        paymentMethods,
+        enablePaymentMethod: false,
+        enableDepositMethod: false,
       });
     } finally {
       setSaving(false);
@@ -1176,197 +1078,6 @@ export const SettingsPage: React.FC = () => {
             </p>
           )}
         </form>
-      </section>
-
-      {/* 3. Payment & Deposit Method Toggle & Options */}
-      <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <CreditCard className="w-5 h-5 text-emerald-600" />
-            <div>
-              <h2 className="text-base font-bold text-stone-900 dark:text-white">
-                Payment & Deposit Method Tracking
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                Off by default to keep daily entry fast. When turned on, selecting a payment or deposit method becomes required. When off, the field is completely hidden.
-              </p>
-            </div>
-          </div>
-          {(enablePaymentMethod || enableDepositMethod) && (
-            <button
-              type="button"
-              onClick={() => void handleRestoreDefaultPaymentMethods()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Restore Default Methods</span>
-            </button>
-          )}
-        </div>
-
-        {/* Toggle Switches */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Expense Payment Method Toggle */}
-          <div className="p-4 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-[#1C1F26] flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold text-stone-900 dark:text-white">
-                Expense Payment Method
-              </p>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                {enablePaymentMethod
-                  ? 'Required field in Add Expense'
-                  : 'Hidden from Add Expense (Default: Off)'}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enablePaymentMethod}
-              onClick={() => void handleTogglePaymentMethod(!enablePaymentMethod)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500/20 ${
-                enablePaymentMethod ? 'bg-emerald-600' : 'bg-stone-300 dark:bg-stone-700'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  enablePaymentMethod ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-
-          {/* Income Deposit Method Toggle */}
-          <div className="p-4 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/60 dark:bg-[#1C1F26] flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold text-stone-900 dark:text-white">
-                Income Deposit Method
-              </p>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                {enableDepositMethod
-                  ? 'Required field in Record Income'
-                  : 'Hidden from Record Income (Default: Off)'}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enableDepositMethod}
-              onClick={() => void handleToggleDepositMethod(!enableDepositMethod)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500/20 ${
-                enableDepositMethod ? 'bg-emerald-600' : 'bg-stone-300 dark:bg-stone-700'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  enableDepositMethod ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* Show Customizable Methods List when at least one toggle is turned ON */}
-        {(enablePaymentMethod || enableDepositMethod) && (
-          <div className="pt-2 border-t border-stone-200/80 dark:border-stone-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                Configured Methods (Shown when turned ON)
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {paymentMethods.map((method, idx) => {
-                const isEditingThis = editingMethodIndex === idx;
-                return (
-                  <div
-                    key={`${method}-${idx}`}
-                    className={`inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl border text-xs font-medium transition-all ${
-                      isEditingThis
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-900 dark:text-emerald-200'
-                        : 'bg-stone-50/90 dark:bg-[#1C1F26] border-stone-200/90 dark:border-stone-700/80 text-stone-800 dark:text-stone-200'
-                    }`}
-                  >
-                    <span>{method}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEditPaymentMethod(idx)}
-                      aria-label={`Edit ${method}`}
-                      className="p-1 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-700/60"
-                    >
-                      <Edit3 className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeletePaymentMethod(idx)}
-                      aria-label={`Delete ${method}`}
-                      className="p-1 rounded-md text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Add / Edit Method Form */}
-            <form
-              onSubmit={handleAddOrUpdatePaymentMethod}
-              className="p-4 rounded-xl bg-stone-50/80 dark:bg-[#1C1F26] border border-stone-200/80 dark:border-stone-800 space-y-2"
-            >
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="text"
-                  value={newPaymentMethod}
-                  onChange={(e) => {
-                    setNewPaymentMethod(e.target.value);
-                    if (paymentMethodError) setPaymentMethodError(null);
-                  }}
-                  placeholder="Add custom method (e.g., Sodexo, Forex Card, Cheque)…"
-                  aria-label="Payment method name"
-                  className="flex-1 px-3.5 py-2 rounded-xl text-xs bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors"
-                  >
-                    {editingMethodIndex !== null ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Update Method</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Method</span>
-                      </>
-                    )}
-                  </button>
-                  {editingMethodIndex !== null && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingMethodIndex(null);
-                        setNewPaymentMethod('');
-                        setPaymentMethodError(null);
-                      }}
-                      className="px-3 py-2 rounded-xl text-xs font-medium bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </div>
-              {paymentMethodError && (
-                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
-                  {paymentMethodError}
-                </p>
-              )}
-            </form>
-          </div>
-        )}
       </section>
 
       <form onSubmit={handleSaveSettings} className="space-y-6">

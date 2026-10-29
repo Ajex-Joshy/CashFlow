@@ -1254,15 +1254,7 @@ export async function handleApiRequest(
         const amountPaise = Number(body.amountPaise);
         const transactionDate = String(body.transactionDate);
         const categoryId = String(body.categoryId);
-        const rawPaymentMethod = body.paymentMethod ? String(body.paymentMethod).trim() : null;
-        if (Boolean(user.enable_payment_method) && !rawPaymentMethod) {
-          sendJson(res, 400, {
-            error: 'Please select a payment method.',
-            errors: { paymentMethod: 'Please select a payment method.' },
-          });
-          return true;
-        }
-        const paymentMethod = Boolean(user.enable_payment_method) ? rawPaymentMethod : null;
+        const paymentMethod = body.paymentMethod ? String(body.paymentMethod).trim() : null;
         const mealSlot =
           body.mealSlot &&
           ['morning', 'noon', 'evening', 'night', 'mess'].includes(String(body.mealSlot))
@@ -1349,15 +1341,7 @@ export async function handleApiRequest(
             : incomeSource;
         const amountPaise = Number(body.amountPaise);
         const transactionDate = String(body.transactionDate);
-        const rawPaymentMethod = body.paymentMethod ? String(body.paymentMethod).trim() : null;
-        if (Boolean(user.enable_deposit_method) && !rawPaymentMethod) {
-          sendJson(res, 400, {
-            error: 'Please select a deposit method.',
-            errors: { paymentMethod: 'Please select a deposit method.' },
-          });
-          return true;
-        }
-        const paymentMethod = Boolean(user.enable_deposit_method) ? rawPaymentMethod : null;
+        const paymentMethod = body.paymentMethod ? String(body.paymentMethod).trim() : null;
         const notes = body.notes ? String(body.notes).trim() : null;
 
         const id = randomUUID();

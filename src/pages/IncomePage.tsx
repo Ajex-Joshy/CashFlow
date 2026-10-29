@@ -329,12 +329,6 @@ export const IncomePage: React.FC = () => {
                         </span>
                         <span>•</span>
                         <span>{formatDate(tx.transactionDate)}</span>
-                        {tx.paymentMethod && (
-                          <>
-                            <span>•</span>
-                            <span>{tx.paymentMethod}</span>
-                          </>
-                        )}
                       </div>
                       {tx.notes && (
                         <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 line-clamp-1 italic">
@@ -379,7 +373,6 @@ export const IncomePage: React.FC = () => {
                     <th className="py-3 px-4">Description</th>
                     <th className="py-3 px-4">Source</th>
                     <th className="py-3 px-4">Income Date</th>
-                    <th className="py-3 px-4">Deposit Mode</th>
                     <th className="py-3 px-4 text-right">Amount</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -420,9 +413,6 @@ export const IncomePage: React.FC = () => {
                         >
                           Logged {new Date(tx.createdAt).toLocaleDateString()}
                         </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                        {tx.paymentMethod || '—'}
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                         +{formatCurrency(tx.amountPaise)}

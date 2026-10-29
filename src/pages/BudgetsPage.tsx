@@ -1159,11 +1159,6 @@ export const BudgetsPage: React.FC = () => {
                             <span>{tx.placeName}</span>
                           </span>
                         )}
-                        {tx.paymentMethod && (
-                          <span className="hidden sm:inline-block px-1.5 py-0.2 rounded text-[10px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400">
-                            {tx.paymentMethod}
-                          </span>
-                        )}
                       </div>
                       <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                         <span>{formatDate(tx.transactionDate)}</span>

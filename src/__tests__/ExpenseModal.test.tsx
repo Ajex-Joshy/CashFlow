@@ -124,7 +124,7 @@ describe('ExpenseModal SSR render test', () => {
     expect(openHtml).toContain('Add Expense');
   });
 
-  it('renders open ExpenseModal when enablePaymentMethod is true', () => {
+  it('does not render payment method options in ExpenseModal', () => {
     const mockUser = {
       id: 'u1',
       email: 'ajex@example.com',
@@ -138,8 +138,8 @@ describe('ExpenseModal SSR render test', () => {
       openingBalanceDate: '2026-01-01',
       quickExpenseSuggestions: [],
       incomeSources: ['Salary'],
-      enablePaymentMethod: true,
-      enableDepositMethod: true,
+      enablePaymentMethod: false,
+      enableDepositMethod: false,
       paymentMethods: ['UPI', 'Debit Card'],
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -161,8 +161,7 @@ describe('ExpenseModal SSR render test', () => {
     } as unknown as ReturnType<typeof FinanceContext.useFinance>);
 
     const html = ReactDOMServer.renderToString(<ExpenseModal />);
-    expect(html).toContain('Payment Method');
-    expect(html).toContain('Debit Card');
+    expect(html).not.toContain('Payment Method');
   });
 
   it('renders restaurant name for Food category and theater name for Movie category', () => {

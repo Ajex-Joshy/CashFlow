@@ -29,7 +29,6 @@ import {
 import {
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
-  PAYMENT_METHODS,
   getDefaultMealSlotByHour,
   isFoodCategory,
   isMovieCategory,
@@ -59,7 +58,6 @@ export const ExpensesPage: React.FC = () => {
   );
   const [quickPlace, setQuickPlace] = useState('');
   const [quickDate, setQuickDate] = useState(getTodayLocalISO());
-  const [quickPayment, setQuickPayment] = useState('UPI');
   const [quickError, setQuickError] = useState<string | null>(null);
   const [quickSaving, setQuickSaving] = useState(false);
 
@@ -67,7 +65,6 @@ export const ExpensesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [selectedMealSlot, setSelectedMealSlot] = useState<'all' | MealSlot>('all');
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sortBy, setSortBy] = useState<
@@ -108,7 +105,6 @@ export const ExpensesPage: React.FC = () => {
         search,
         categoryId: selectedCategoryId,
         mealSlot: selectedMealSlot,
-        paymentMethod: selectedPaymentMethod,
         startDate,
         endDate,
         sortBy,
@@ -119,7 +115,6 @@ export const ExpensesPage: React.FC = () => {
       search,
       selectedCategoryId,
       selectedMealSlot,
-      selectedPaymentMethod,
       startDate,
       endDate,
       sortBy,
@@ -190,7 +185,6 @@ export const ExpensesPage: React.FC = () => {
         title: quickTitle.trim(),
         amountPaise: paise,
         transactionDate: quickDate || getTodayLocalISO(),
-        paymentMethod: quickPayment || null,
         mealSlot: isQuickFood ? quickMealSlot : null,
         placeName: (isQuickFood || isQuickMovie || quickPlace.trim()) ? quickPlace.trim() || null : null,
         allowDuplicate: true,
@@ -512,7 +506,7 @@ export const ExpensesPage: React.FC = () => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search by title, category, note, or payment…"
+                placeholder="Search by title, category, place, or note…"
                 aria-label="Search expenses"
                 className="w-full pl-9 pr-8 py-2 rounded-xl text-base sm:text-sm bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
               />
@@ -562,23 +556,6 @@ export const ExpensesPage: React.FC = () => {
                 ))}
               </select>
 
-              <select
-                aria-label="Filter by payment method"
-                value={selectedPaymentMethod}
-                onChange={(e) => {
-                  setSelectedPaymentMethod(e.target.value);
-                  setPage(1);
-                }}
-                className="px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-200"
-              >
-                <option value="all">All Payment Modes</option>
-                {PAYMENT_METHODS.map((pm) => (
-                  <option key={pm} value={pm}>
-                    {pm}
-                  </option>
-                ))}
-              </select>
-
               <input
                 type="date"
                 aria-label="Start date filter"
@@ -623,7 +600,6 @@ export const ExpensesPage: React.FC = () => {
               {(search ||
                 selectedCategoryId !== 'all' ||
                 selectedMealSlot !== 'all' ||
-                selectedPaymentMethod !== 'all' ||
                 startDate ||
                 endDate) && (
                 <button
@@ -632,7 +608,6 @@ export const ExpensesPage: React.FC = () => {
                     setSearch('');
                     setSelectedCategoryId('all');
                     setSelectedMealSlot('all');
-                    setSelectedPaymentMethod('all');
                     setStartDate('');
                     setEndDate('');
                     setPage(1);
@@ -743,12 +718,6 @@ export const ExpensesPage: React.FC = () => {
                         )}
                         <span>•</span>
                         <span>{formatDate(tx.transactionDate)}</span>
-                        {tx.paymentMethod && (
-                          <>
-                            <span>•</span>
-                            <span>{tx.paymentMethod}</span>
-                          </>
-                        )}
                       </div>
                       {tx.notes && (
                         <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 line-clamp-1 italic">
@@ -793,7 +762,6 @@ export const ExpensesPage: React.FC = () => {
                     <th className="py-3 px-4">Spend For / Title</th>
                     <th className="py-3 px-4">Category</th>
                     <th className="py-3 px-4">Expense Date</th>
-                    <th className="py-3 px-4">Payment</th>
                     <th className="py-3 px-4 text-right">Amount</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -854,15 +822,6 @@ export const ExpensesPage: React.FC = () => {
                         >
                           Logged {new Date(tx.createdAt).toLocaleDateString()}
                         </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-stone-600 dark:text-stone-400 whitespace-nowrap">
-                        {tx.paymentMethod ? (
-                          <span className="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
-                            {tx.paymentMethod}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold tabular-nums text-stone-900 dark:text-white whitespace-nowrap">
                         -{formatCurrency(tx.amountPaise)}
