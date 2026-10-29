@@ -42,6 +42,8 @@ export interface UserProfile {
   updatedAt: string;
 }
 
+export type BudgetBucket = 'needs' | 'wants' | 'savings';
+
 export interface Category {
   id: string;
   userId: string;
@@ -51,6 +53,7 @@ export interface Category {
   icon: string;
   type: TransactionType;
   monthlyBudgetPaise: number | null;
+  budgetBucket?: BudgetBucket;
   isDefault: boolean;
   isArchived: boolean;
   createdAt: string;
@@ -116,6 +119,7 @@ export interface CreateCategoryInput {
   color: string;
   icon: string;
   monthlyBudgetPaise?: number | null;
+  budgetBucket?: BudgetBucket;
 }
 
 export interface UpdateCategoryInput {
@@ -123,6 +127,7 @@ export interface UpdateCategoryInput {
   color?: string;
   icon?: string;
   monthlyBudgetPaise?: number | null;
+  budgetBucket?: BudgetBucket;
   isArchived?: boolean;
 }
 

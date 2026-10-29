@@ -104,6 +104,7 @@ export function initializeSchema(db: DatabaseSync): void {
       icon TEXT NOT NULL DEFAULT 'Utensils',
       type TEXT NOT NULL DEFAULT 'expense' CHECK (type IN ('expense', 'income')),
       monthly_budget_paise INTEGER DEFAULT NULL CHECK (monthly_budget_paise IS NULL OR monthly_budget_paise >= 0),
+      budget_bucket TEXT DEFAULT 'needs' CHECK (budget_bucket IN ('needs', 'wants', 'savings')),
       is_default INTEGER NOT NULL DEFAULT 0,
       is_archived INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -203,14 +204,20 @@ export function initializeSchema(db: DatabaseSync): void {
   if (txColNames.has('is_demo')) {
     db.prepare('DELETE FROM transactions WHERE is_demo = 1').run();
   }
+
+  const catCols = db.prepare('PRAGMA table_info(categories)').all() as Array<{ name: string }>;
+  const catColNames = new Set(catCols.map((c) => c.name));
+  if (!catColNames.has('budget_bucket')) {
+    db.exec("ALTER TABLE categories ADD COLUMN budget_bucket TEXT DEFAULT 'needs';");
+  }
 }
 
 export function seedDefaultCategoriesForUser(db: DatabaseSync, userId: string): void {
   const now = new Date().toISOString();
   const insertStmt = db.prepare(`
     INSERT OR IGNORE INTO categories (
-      id, user_id, name, slug, color, icon, type, monthly_budget_paise, is_default, is_archived, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 'expense', ?, 1, 0, ?, ?)
+      id, user_id, name, slug, color, icon, type, monthly_budget_paise, budget_bucket, is_default, is_archived, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 'expense', ?, ?, 1, 0, ?, ?)
   `);
 
   for (const cat of DEFAULT_EXPENSE_CATEGORIES) {
@@ -222,6 +229,7 @@ export function seedDefaultCategoriesForUser(db: DatabaseSync, userId: string): 
       cat.color,
       cat.icon,
       cat.monthlyBudgetPaise,
+      cat.budgetBucket || 'needs',
       now,
       now
     );

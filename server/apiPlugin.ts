@@ -19,11 +19,12 @@ import {
 } from '../src/lib/validation';
 import { getTodayLocalISO } from '../src/lib/money';
 import {
+  getCategoryBudgetBucket,
   INCOME_SOURCES,
   PAYMENT_METHODS,
   QUICK_EXPENSE_SUGGESTIONS,
 } from '../src/lib/constants';
-import type { Asset, Liability, MealSlot, QuickExpenseSuggestion } from '../src/types/finance';
+import type { Asset, BudgetBucket, Liability, MealSlot, QuickExpenseSuggestion } from '../src/types/finance';
 
 interface DbUserRow {
   id: string;
@@ -233,6 +234,9 @@ function getCategoriesForUser(db: DatabaseSync, userId: string) {
       r.monthly_budget_paise !== null && r.monthly_budget_paise !== undefined
         ? Number(r.monthly_budget_paise)
         : null,
+    budgetBucket: (r.budget_bucket
+      ? String(r.budget_bucket)
+      : getCategoryBudgetBucket({ slug: String(r.slug), name: String(r.name) })) as BudgetBucket,
     isDefault: Boolean(r.is_default),
     isArchived: Boolean(r.is_archived),
     createdAt: String(r.created_at),
@@ -1299,13 +1303,18 @@ export async function handleApiRequest(
 
       const id = randomUUID();
       const now = new Date().toISOString();
+      const budgetBucket =
+        typeof body.budgetBucket === 'string' && ['needs', 'wants', 'savings'].includes(body.budgetBucket)
+          ? body.budgetBucket
+          : getCategoryBudgetBucket({ name, slug });
+
       db.prepare(
         `
         INSERT INTO categories (
-          id, user_id, name, slug, color, icon, type, monthly_budget_paise, is_default, is_archived, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'expense', ?, 0, 0, ?, ?)
+          id, user_id, name, slug, color, icon, type, monthly_budget_paise, budget_bucket, is_default, is_archived, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'expense', ?, ?, 0, 0, ?, ?)
       `
-      ).run(id, user.id, name, slug, color, icon, monthlyBudgetPaise, now, now);
+      ).run(id, user.id, name, slug, color, icon, monthlyBudgetPaise, budgetBucket, now, now);
 
       const categories = getCategoriesForUser(db, user.id);
       const created = categories.find((c) => c.id === id);
@@ -1451,11 +1460,16 @@ export async function handleApiRequest(
               : 0
             : Number(existing.is_archived);
 
+        const budgetBucket =
+          typeof body.budgetBucket === 'string' && ['needs', 'wants', 'savings'].includes(body.budgetBucket)
+            ? body.budgetBucket
+            : String(existing.budget_bucket || 'needs');
+
         const now = new Date().toISOString();
         db.prepare(
           `
           UPDATE categories
-          SET name = ?, color = ?, icon = ?, monthly_budget_paise = ?, is_archived = ?, updated_at = ?
+          SET name = ?, color = ?, icon = ?, monthly_budget_paise = ?, budget_bucket = ?, is_archived = ?, updated_at = ?
           WHERE id = ? AND user_id = ?
         `
         ).run(
@@ -1466,6 +1480,7 @@ export async function handleApiRequest(
             payloadToValidate.monthlyBudgetPaise !== undefined
             ? Number(payloadToValidate.monthlyBudgetPaise)
             : null,
+          budgetBucket,
           isArchived,
           now,
           catId,

@@ -1,4 +1,4 @@
-import type { AssetCategory, LiabilityCategory, MealSlot } from '../types/finance';
+import type { AssetCategory, BudgetBucket, LiabilityCategory, MealSlot } from '../types/finance';
 
 export interface DefaultCategorySeed {
   name: string;
@@ -6,6 +6,7 @@ export interface DefaultCategorySeed {
   color: string;
   icon: string;
   monthlyBudgetPaise: number | null;
+  budgetBucket?: BudgetBucket;
 }
 
 export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
@@ -15,6 +16,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#D97706', // Warm Amber
     icon: 'Utensils',
     monthlyBudgetPaise: 1200000, // ₹12,000
+    budgetBucket: 'needs',
   },
   {
     name: 'Petrol & Transport',
@@ -22,6 +24,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#2563EB', // Royal Blue
     icon: 'Fuel',
     monthlyBudgetPaise: 600000, // ₹6,000
+    budgetBucket: 'needs',
   },
   {
     name: 'Rent',
@@ -29,6 +32,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#4F46E5', // Indigo
     icon: 'Home',
     monthlyBudgetPaise: 2500000, // ₹25,000
+    budgetBucket: 'needs',
   },
   {
     name: 'Accommodation',
@@ -36,6 +40,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#7C3AED', // Violet
     icon: 'Building2',
     monthlyBudgetPaise: null,
+    budgetBucket: 'needs',
   },
   {
     name: 'Groceries',
@@ -43,6 +48,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#059669', // Emerald
     icon: 'ShoppingBasket',
     monthlyBudgetPaise: 1000000, // ₹10,000
+    budgetBucket: 'needs',
   },
   {
     name: 'Shopping',
@@ -50,6 +56,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#DB2777', // Pink/Rose
     icon: 'ShoppingBag',
     monthlyBudgetPaise: 800000, // ₹8,000
+    budgetBucket: 'wants',
   },
   {
     name: 'Bills & Utilities',
@@ -57,6 +64,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#0891B2', // Cyan
     icon: 'Zap',
     monthlyBudgetPaise: 500000, // ₹5,000
+    budgetBucket: 'needs',
   },
   {
     name: 'Health',
@@ -64,6 +72,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#E11D48', // Crimson
     icon: 'HeartPulse',
     monthlyBudgetPaise: 400000, // ₹4,000
+    budgetBucket: 'needs',
   },
   {
     name: 'Subscriptions',
@@ -71,6 +80,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#9333EA', // Purple
     icon: 'Tv',
     monthlyBudgetPaise: 200000, // ₹2,000
+    budgetBucket: 'wants',
   },
   {
     name: 'Education',
@@ -78,6 +88,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#0284C7', // Sky Blue
     icon: 'GraduationCap',
     monthlyBudgetPaise: null,
+    budgetBucket: 'needs',
   },
   {
     name: 'Entertainment',
@@ -85,6 +96,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#EA580C', // Orange
     icon: 'Film',
     monthlyBudgetPaise: 400000, // ₹4,000
+    budgetBucket: 'wants',
   },
   {
     name: 'Miscellaneous',
@@ -92,6 +104,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategorySeed[] = [
     color: '#64748B', // Slate
     icon: 'Layers',
     monthlyBudgetPaise: 300000, // ₹3,000
+    budgetBucket: 'wants',
   },
 ];
 
@@ -200,6 +213,91 @@ export function isFoodCategory(category?: { name?: string; slug?: string } | nul
     name.includes('meal') ||
     name.includes('dining')
   );
+}
+
+export const BUDGET_BUCKETS: {
+  id: BudgetBucket;
+  label: string;
+  targetPercent: number;
+  description: string;
+  color: string;
+}[] = [
+  {
+    id: 'needs',
+    label: 'Needs (50%)',
+    targetPercent: 50,
+    description: 'Essentials: Rent, Food/Mess, Bills, Groceries, Petrol & Medical',
+    color: '#059669', // Emerald
+  },
+  {
+    id: 'wants',
+    label: 'Wants (30%)',
+    targetPercent: 30,
+    description: 'Lifestyle: Dining out, Shopping, Entertainment, Trips & Gadgets',
+    color: '#7C3AED', // Violet
+  },
+  {
+    id: 'savings',
+    label: 'Savings (20%)',
+    targetPercent: 20,
+    description: 'Wealth: SIPs, Mutual Funds, Emergency Reserve & Debt pre-payment',
+    color: '#2563EB', // Blue
+  },
+];
+
+export function getCategoryBudgetBucket(category?: {
+  budgetBucket?: BudgetBucket;
+  slug?: string;
+  name?: string;
+} | null): BudgetBucket {
+  if (!category) return 'needs';
+  if (category.budgetBucket && ['needs', 'wants', 'savings'].includes(category.budgetBucket)) {
+    return category.budgetBucket;
+  }
+  const slug = (category.slug || '').toLowerCase();
+  const name = (category.name || '').toLowerCase();
+
+  // Savings / Investments
+  if (
+    slug.includes('invest') ||
+    name.includes('invest') ||
+    slug.includes('sip') ||
+    name.includes('sip') ||
+    slug.includes('mutual') ||
+    slug.includes('stock') ||
+    slug.includes('saving') ||
+    name.includes('saving')
+  ) {
+    return 'savings';
+  }
+
+  // Wants / Lifestyle
+  if (
+    slug.includes('shop') ||
+    name.includes('shop') ||
+    slug.includes('entertain') ||
+    name.includes('entertain') ||
+    slug.includes('subscript') ||
+    name.includes('subscript') ||
+    slug.includes('trip') ||
+    name.includes('trip') ||
+    slug.includes('travel') ||
+    name.includes('travel') ||
+    slug.includes('movie') ||
+    name.includes('movie') ||
+    slug.includes('gadget') ||
+    name.includes('gadget') ||
+    slug.includes('leisure') ||
+    name.includes('leisure') ||
+    slug.includes('dining') ||
+    slug.includes('cafe') ||
+    name.includes('cafe')
+  ) {
+    return 'wants';
+  }
+
+  // Default to Needs for living essentials
+  return 'needs';
 }
 
 export const QUICK_EXPENSE_SUGGESTIONS: {

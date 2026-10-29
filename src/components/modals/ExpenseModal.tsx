@@ -32,6 +32,7 @@ export const ExpenseModal: React.FC = () => {
     user,
     categories,
     activeCategories,
+    transactions,
     expenseModal,
     closeExpenseModal,
     createExpense,
@@ -179,6 +180,24 @@ export const ExpenseModal: React.FC = () => {
     () => isFoodCategory(selectedCategory),
     [selectedCategory]
   );
+
+  const selectedCategoryBudgetInfo = useMemo(() => {
+    if (!selectedCategory?.monthlyBudgetPaise) return null;
+    const currentMonthPrefix = getTodayLocalISO().slice(0, 7);
+    const spentThisMonth = (transactions || [])
+      .filter(
+        (t) =>
+          t.type === 'expense' &&
+          t.categoryId === selectedCategory.id &&
+          t.transactionDate.startsWith(currentMonthPrefix)
+      )
+      .reduce((sum, t) => sum + t.amountPaise, 0);
+
+    const budget = selectedCategory.monthlyBudgetPaise;
+    const remaining = budget - spentThisMonth;
+    const pct = Math.round((spentThisMonth / budget) * 100);
+    return { spentThisMonth, budget, remaining, pct };
+  }, [selectedCategory, transactions]);
 
   const quickSuggestions = useMemo(() => {
     const list =
@@ -577,6 +596,27 @@ export const ExpenseModal: React.FC = () => {
                 <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
                   {fieldErrors.categoryId}
                 </p>
+              )}
+
+              {selectedCategoryBudgetInfo && !fieldErrors.categoryId && (
+                <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
+                  <span className="text-stone-500 dark:text-stone-400">
+                    Monthly budget: {selectedCategoryBudgetInfo.pct}% used
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      selectedCategoryBudgetInfo.remaining < 0
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : selectedCategoryBudgetInfo.pct >= 85
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {selectedCategoryBudgetInfo.remaining >= 0
+                      ? `${formatCurrency(selectedCategoryBudgetInfo.remaining)} left`
+                      : `${formatCurrency(Math.abs(selectedCategoryBudgetInfo.remaining))} over`}
+                  </span>
+                </div>
               )}
             </div>
 

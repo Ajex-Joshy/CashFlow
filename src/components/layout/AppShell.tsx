@@ -16,6 +16,7 @@ import {
   Plus,
   Settings,
   Sun,
+  Target,
   Wallet,
   X,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'expenses', label: 'Expenses', shortLabel: 'Expenses', icon: ArrowUpRight },
   { id: 'income', label: 'Income', shortLabel: 'Income', icon: ArrowDownLeft },
   { id: 'transactions', label: 'Transactions', shortLabel: 'Ledger', icon: ListOrdered },
+  { id: 'budgets', label: 'Budgets & Pacing', shortLabel: 'Budgets', icon: Target },
   { id: 'categories', label: 'Categories', shortLabel: 'Categories', icon: FolderKanban },
   { id: 'networth', label: 'Net Worth', shortLabel: 'Net Worth', icon: Landmark },
   { id: 'reports', label: 'Reports & Analytics', shortLabel: 'Reports', icon: BarChart3 },
@@ -59,6 +61,11 @@ const PAGE_TITLES: Record<NavPage, { title: string; shortTitle: string; subtitle
     title: 'Transaction Ledger',
     shortTitle: 'Ledger',
     subtitle: 'Complete searchable history across all income and expense records',
+  },
+  budgets: {
+    title: 'Monthly Budgets & Pacing',
+    shortTitle: 'Budgets',
+    subtitle: '50/30/20 macro allocations, category envelopes, and daily pacing',
   },
   categories: {
     title: 'Custom Categories',

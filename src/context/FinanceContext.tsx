@@ -57,9 +57,10 @@ export type NavPage =
   | 'income'
   | 'transactions'
   | 'categories'
+  | 'budgets'
+  | 'networth'
   | 'reports'
-  | 'settings'
-  | 'networth';
+  | 'settings';
 
 export interface ToastItem {
   id: string;

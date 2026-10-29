@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import type {
   Asset,
+  BudgetBucket,
   Category,
   CreateAssetInput,
   CreateCategoryInput,
@@ -18,6 +19,7 @@ import type {
 } from '../types/finance';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
+  getCategoryBudgetBucket,
   INCOME_SOURCES,
   PAYMENT_METHODS,
   QUICK_EXPENSE_SUGGESTIONS,
@@ -118,6 +120,10 @@ export function mapDbCategory(row: any): Category {
       row.monthly_budget_paise !== null && row.monthly_budget_paise !== undefined
         ? Number(row.monthly_budget_paise)
         : null,
+    budgetBucket:
+      row.budget_bucket && ['needs', 'wants', 'savings'].includes(row.budget_bucket)
+        ? (row.budget_bucket as BudgetBucket)
+        : getCategoryBudgetBucket({ slug: row.slug, name: row.name }),
     isDefault: Boolean(row.is_default),
     isArchived: Boolean(row.is_archived),
     createdAt: row.created_at,
@@ -190,6 +196,7 @@ export async function seedDefaultCategories(userId: string): Promise<Category[]>
     icon: cat.icon,
     type: 'expense',
     monthly_budget_paise: cat.monthlyBudgetPaise,
+    budget_bucket: cat.budgetBucket || 'needs',
     is_default: true,
     is_archived: false,
   }));
@@ -655,6 +662,7 @@ export async function supabaseCreateCategory(
       icon: input.icon,
       type: 'expense',
       monthly_budget_paise: input.monthlyBudgetPaise || null,
+      budget_bucket: input.budgetBucket || getCategoryBudgetBucket({ name: input.name }),
       is_default: false,
       is_archived: false,
     })
@@ -682,6 +690,7 @@ export async function supabaseUpdateCategory(
   if (input.color !== undefined) updates.color = input.color;
   if (input.icon !== undefined) updates.icon = input.icon;
   if (input.monthlyBudgetPaise !== undefined) updates.monthly_budget_paise = input.monthlyBudgetPaise;
+  if (input.budgetBucket !== undefined) updates.budget_bucket = input.budgetBucket;
   if (input.isArchived !== undefined) updates.is_archived = input.isArchived;
 
   const { data, error } = await supabase

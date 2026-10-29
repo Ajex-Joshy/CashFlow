@@ -8,6 +8,7 @@ import { ExpensesPage } from './pages/ExpensesPage';
 import { IncomePage } from './pages/IncomePage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
+import { BudgetsPage } from './pages/BudgetsPage';
 import { NetWorthPage } from './pages/NetWorthPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -81,6 +82,7 @@ const MainWorkspace: React.FC = () => {
       {activePage === 'income' && <IncomePage />}
       {activePage === 'transactions' && <TransactionsPage />}
       {activePage === 'categories' && <CategoriesPage />}
+      {activePage === 'budgets' && <BudgetsPage />}
       {activePage === 'networth' && <NetWorthPage />}
       {activePage === 'reports' && <ReportsPage />}
       {activePage === 'settings' && <SettingsPage />}
