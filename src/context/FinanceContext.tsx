@@ -982,15 +982,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         } else {
           await supabaseDeleteCategory(id, opts.reassignToCategoryId);
           setCategories((prev) => prev.filter((c) => c.id !== id));
-          if (opts.reassignToCategoryId) {
-            setTransactions((prev) =>
-              prev.map((t) =>
-                t.categoryId === id
-                  ? { ...t, categoryId: opts.reassignToCategoryId! }
-                  : t
-              )
-            );
-          }
+          setTransactions((prev) =>
+            prev.map((t) =>
+              t.categoryId === id
+                ? { ...t, categoryId: opts.reassignToCategoryId || null }
+                : t
+            )
+          );
         }
         addToast({
           type: 'info',

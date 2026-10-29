@@ -90,7 +90,14 @@ export function calculateMonthBudgetSummary(
   let totalIncomePaise = 0;
   let totalExpensePaise = 0;
 
-  // Track spend per category
+  // Track spend per category with resilient resolver (matches by id, slug, or name)
+  const catResolver = new Map<string, string>();
+  categories.forEach((c) => {
+    catResolver.set(c.id, c.id);
+    if (c.slug) catResolver.set(c.slug.toLowerCase(), c.id);
+    if (c.name) catResolver.set(c.name.toLowerCase(), c.id);
+  });
+
   const spendPerCat = new Map<string, { totalPaise: number; count: number }>();
 
   monthTxs.forEach((tx) => {
@@ -98,8 +105,12 @@ export function calculateMonthBudgetSummary(
       totalIncomePaise += tx.amountPaise;
     } else if (tx.type === 'expense' && tx.categoryId) {
       totalExpensePaise += tx.amountPaise;
-      const current = spendPerCat.get(tx.categoryId) || { totalPaise: 0, count: 0 };
-      spendPerCat.set(tx.categoryId, {
+      const canonicalId =
+        catResolver.get(tx.categoryId) ||
+        catResolver.get(String(tx.categoryId).toLowerCase()) ||
+        tx.categoryId;
+      const current = spendPerCat.get(canonicalId) || { totalPaise: 0, count: 0 };
+      spendPerCat.set(canonicalId, {
         totalPaise: current.totalPaise + tx.amountPaise,
         count: current.count + 1,
       });

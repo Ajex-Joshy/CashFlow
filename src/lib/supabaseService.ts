@@ -1086,22 +1086,70 @@ export async function supabaseRestoreBackup(
       .select('*')
       .eq('user_id', userId);
     const existingCats: Category[] = (catRows || []).map(mapDbCategory);
-    const existingCatNames = new Set(existingCats.map((c: Category) => c.name.toLowerCase()));
-    const catIdMap = new Map<string, string>(); // oldId -> newId
+    const catIdMap = new Map<string, string>(); // oldId / slug / name -> canonical newId
 
-    // Map existing
-    existingCats.forEach((c: Category) => {
+    const registerCat = (c: Category) => {
       catIdMap.set(c.id, c.id);
-      catIdMap.set(c.slug, c.id);
-    });
+      if (c.slug) catIdMap.set(c.slug.toLowerCase(), c.id);
+      if (c.name) catIdMap.set(c.name.toLowerCase(), c.id);
+    };
+
+    existingCats.forEach(registerCat);
+
+    // Build map of backup category ID -> backup category object to resolve old IDs
+    const backupCatById = new Map<string, any>();
+    if (Array.isArray(backup.categories)) {
+      for (const cat of backup.categories) {
+        if (cat && cat.id) backupCatById.set(cat.id, cat);
+      }
+    }
 
     if (Array.isArray(backup.categories) && backup.categories.length > 0) {
       for (const cat of backup.categories) {
         if (!cat || !cat.name) continue;
-        const lower = cat.name.toLowerCase();
-        if (existingCatNames.has(lower)) {
-          const match = existingCats.find((c: Category) => c.name.toLowerCase() === lower);
-          if (match && cat.id) catIdMap.set(cat.id, match.id);
+        const lowerName = cat.name.trim().toLowerCase();
+        const catSlug = (cat.slug || cat.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).toLowerCase();
+        const budgetPaise =
+          cat.monthlyBudgetPaise !== undefined
+            ? cat.monthlyBudgetPaise
+            : cat.monthly_budget_paise !== undefined
+            ? cat.monthly_budget_paise
+            : null;
+
+        const match = existingCats.find(
+          (c) => c.name.toLowerCase() === lowerName || (c.slug && c.slug.toLowerCase() === catSlug)
+        );
+
+        if (match) {
+          if (cat.id) catIdMap.set(cat.id, match.id);
+          catIdMap.set(catSlug, match.id);
+          catIdMap.set(lowerName, match.id);
+
+          // Update existing category with the backup's budget and styling so budgets don't mismatch!
+          const catUpdates: Record<string, any> = {};
+          if (budgetPaise !== null || mode === 'replace') {
+            catUpdates.monthly_budget_paise = budgetPaise;
+            match.monthlyBudgetPaise = budgetPaise;
+          }
+          if (cat.color) {
+            catUpdates.color = cat.color;
+            match.color = cat.color;
+          }
+          if (cat.icon) {
+            catUpdates.icon = cat.icon;
+            match.icon = cat.icon;
+          }
+          if (cat.isArchived !== undefined || cat.is_archived !== undefined) {
+            catUpdates.is_archived = Boolean(cat.isArchived ?? cat.is_archived);
+            match.isArchived = catUpdates.is_archived;
+          }
+
+          if (Object.keys(catUpdates).length > 0) {
+            await supabase
+              .from('categories')
+              .update(catUpdates)
+              .eq('id', match.id);
+          }
           continue;
         }
 
@@ -1109,12 +1157,12 @@ export async function supabaseRestoreBackup(
           .from('categories')
           .insert({
             user_id: userId,
-            name: cat.name,
-            slug: cat.slug || cat.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            name: cat.name.trim(),
+            slug: catSlug,
             color: cat.color || '#2563EB',
             icon: cat.icon || 'Folder',
             type: cat.type || 'expense',
-            monthly_budget_paise: cat.monthlyBudgetPaise || cat.monthly_budget_paise || null,
+            monthly_budget_paise: budgetPaise,
             is_default: false,
             is_archived: Boolean(cat.isArchived || cat.is_archived),
           })
@@ -1122,8 +1170,12 @@ export async function supabaseRestoreBackup(
           .single();
 
         if (!error && newCat) {
-          existingCatNames.add(lower);
+          const mappedNewCat = mapDbCategory(newCat);
+          existingCats.push(mappedNewCat);
+          registerCat(mappedNewCat);
           if (cat.id) catIdMap.set(cat.id, newCat.id);
+          catIdMap.set(catSlug, newCat.id);
+          catIdMap.set(lowerName, newCat.id);
         }
       }
     }
@@ -1143,7 +1195,7 @@ export async function supabaseRestoreBackup(
 
       const txToInsert = backup.transactions
         .filter((t) => {
-          if (!t || !t.transactionDate && !t.transaction_date) return false;
+          if (!t || (!t.transactionDate && !t.transaction_date)) return false;
           const date = t.transactionDate || t.transaction_date;
           const amt = t.amountPaise !== undefined ? t.amountPaise : t.amount_paise;
           const title = (t.title || '').trim().toLowerCase();
@@ -1154,7 +1206,32 @@ export async function supabaseRestoreBackup(
         })
         .map((t) => {
           const oldCatId = t.categoryId || t.category_id;
-          const mappedCatId = oldCatId ? catIdMap.get(oldCatId) || oldCatId : null;
+          let mappedCatId: string | null = null;
+          if (oldCatId) {
+            // 1. Direct match in catIdMap
+            mappedCatId = catIdMap.get(oldCatId) || catIdMap.get(String(oldCatId).toLowerCase()) || null;
+
+            // 2. Look up original category from backup by old ID
+            if (!mappedCatId) {
+              const bCat = backupCatById.get(oldCatId);
+              if (bCat) {
+                if (bCat.slug) mappedCatId = catIdMap.get(bCat.slug.toLowerCase()) || null;
+                if (!mappedCatId && bCat.name) mappedCatId = catIdMap.get(bCat.name.toLowerCase()) || null;
+              }
+            }
+
+            // 3. Fallback check across existingCats
+            if (!mappedCatId) {
+              const match = existingCats.find(
+                (c) =>
+                  c.id === oldCatId ||
+                  (c.slug && c.slug.toLowerCase() === String(oldCatId).toLowerCase()) ||
+                  c.name.toLowerCase() === String(oldCatId).toLowerCase()
+              );
+              if (match) mappedCatId = match.id;
+            }
+          }
+
           return {
             user_id: userId,
             type: t.type || 'expense',

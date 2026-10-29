@@ -1052,12 +1052,22 @@ export async function handleApiRequest(
         }
 
         const existingCats = getCategoriesForUser(db, user.id);
-        const existingCatNames = new Set(existingCats.map((c) => c.name.toLowerCase()));
-        const catIdMap = new Map<string, string>();
-        existingCats.forEach((c) => {
+        const catIdMap = new Map<string, string>(); // oldId / slug / name -> canonical newId
+
+        const registerCat = (c: { id: string; slug: string; name: string }) => {
           catIdMap.set(c.id, c.id);
-          catIdMap.set(c.slug, c.id);
-        });
+          if (c.slug) catIdMap.set(c.slug.toLowerCase(), c.id);
+          if (c.name) catIdMap.set(c.name.toLowerCase(), c.id);
+        };
+
+        existingCats.forEach(registerCat);
+
+        const backupCatById = new Map<string, any>();
+        if (Array.isArray(backup.categories)) {
+          for (const cat of backup.categories) {
+            if (cat && cat.id) backupCatById.set(cat.id, cat);
+          }
+        }
 
         if (Array.isArray(backup.categories)) {
           const insertCat = db.prepare(`
@@ -1067,33 +1077,79 @@ export async function handleApiRequest(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `);
 
+          const updateCat = db.prepare(`
+            UPDATE categories
+            SET monthly_budget_paise = ?, color = ?, icon = ?, is_archived = ?, updated_at = ?
+            WHERE id = ? AND user_id = ?
+          `);
+
           for (const cat of backup.categories) {
             if (!cat || !cat.name) continue;
-            const lower = cat.name.toLowerCase();
-            if (existingCatNames.has(lower)) {
-              const match = existingCats.find((c) => c.name.toLowerCase() === lower);
-              if (match && cat.id) catIdMap.set(cat.id, match.id);
+            const lower = cat.name.trim().toLowerCase();
+            const catSlug = (cat.slug || cat.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).toLowerCase();
+            const budgetPaise =
+              cat.monthlyBudgetPaise !== undefined
+                ? cat.monthlyBudgetPaise
+                : cat.monthly_budget_paise !== undefined
+                ? cat.monthly_budget_paise
+                : null;
+
+            const match = existingCats.find(
+              (c) => c.name.toLowerCase() === lower || (c.slug && c.slug.toLowerCase() === catSlug)
+            );
+
+            if (match) {
+              if (cat.id) catIdMap.set(cat.id, match.id);
+              catIdMap.set(catSlug, match.id);
+              catIdMap.set(lower, match.id);
+
+              const nextBudget = budgetPaise !== null || mode === 'replace' ? budgetPaise : match.monthlyBudgetPaise;
+              const nextColor = cat.color || match.color;
+              const nextIcon = cat.icon || match.icon;
+              const nextArchived = cat.isArchived !== undefined ? (cat.isArchived ? 1 : 0) : match.isArchived ? 1 : 0;
+
+              updateCat.run(nextBudget, nextColor, nextIcon, nextArchived, now, match.id, user.id);
               continue;
             }
+
             const id = crypto.randomUUID();
-            const slug = cat.slug || cat.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
             insertCat.run(
               id,
               user.id,
-              cat.name,
-              slug,
+              cat.name.trim(),
+              catSlug,
               cat.color || '#2563EB',
               cat.icon || 'Folder',
               cat.type || 'expense',
-              cat.monthlyBudgetPaise || cat.monthly_budget_paise || null,
+              budgetPaise,
               'needs',
               0,
               cat.isArchived ? 1 : 0,
               now,
               now
             );
-            existingCatNames.add(lower);
+
+            existingCats.push({
+              id,
+              userId: user.id,
+              name: cat.name.trim(),
+              slug: catSlug,
+              color: cat.color || '#2563EB',
+              icon: cat.icon || 'Folder',
+              type: cat.type || 'expense',
+              monthlyBudgetPaise: budgetPaise,
+              budgetBucket: 'needs',
+              isDefault: false,
+              isArchived: Boolean(cat.isArchived),
+              transactionCount: 0,
+              totalSpentPaise: 0,
+              createdAt: now,
+              updatedAt: now,
+            });
+            registerCat({ id, slug: catSlug, name: cat.name.trim() });
             if (cat.id) catIdMap.set(cat.id, id);
+            catIdMap.set(catSlug, id);
+            catIdMap.set(lower, id);
           }
         }
 
@@ -1109,7 +1165,29 @@ export async function handleApiRequest(
           for (const t of backup.transactions) {
             if (!t || (!t.transactionDate && !t.transaction_date)) continue;
             const oldCatId = t.categoryId || t.category_id;
-            const mappedCatId = oldCatId ? catIdMap.get(oldCatId) || oldCatId : null;
+            let mappedCatId: string | null = null;
+            if (oldCatId) {
+              mappedCatId = catIdMap.get(oldCatId) || catIdMap.get(String(oldCatId).toLowerCase()) || null;
+
+              if (!mappedCatId) {
+                const bCat = backupCatById.get(oldCatId);
+                if (bCat) {
+                  if (bCat.slug) mappedCatId = catIdMap.get(bCat.slug.toLowerCase()) || null;
+                  if (!mappedCatId && bCat.name) mappedCatId = catIdMap.get(bCat.name.toLowerCase()) || null;
+                }
+              }
+
+              if (!mappedCatId) {
+                const match = existingCats.find(
+                  (c) =>
+                    c.id === oldCatId ||
+                    (c.slug && c.slug.toLowerCase() === String(oldCatId).toLowerCase()) ||
+                    c.name.toLowerCase() === String(oldCatId).toLowerCase()
+                );
+                if (match) mappedCatId = match.id;
+              }
+            }
+
             const id = crypto.randomUUID();
             insertTx.run(
               id,

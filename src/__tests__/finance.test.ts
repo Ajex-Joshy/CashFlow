@@ -431,6 +431,46 @@ describe('SQLite Database & API CRUD + Per-User Isolation', () => {
     const user2Data = regUser2.getJson();
     expect(user2Data.transactions).toHaveLength(0);
     expect(user2Data.categories).toHaveLength(12);
+
+    // 7. Verify restore backup preserves category budgets and resolves slug / name
+    const restoreReq = createMockReqRes(
+      'POST',
+      '/api/data/restore',
+      {
+        backup: {
+          categories: [
+            {
+              name: 'Food',
+              slug: 'food',
+              color: '#D97706',
+              icon: 'Utensils',
+              type: 'expense',
+              monthlyBudgetPaise: 1200000,
+            },
+          ],
+          transactions: [
+            {
+              type: 'expense',
+              title: 'Supermarket Groceries',
+              amountPaise: 350000,
+              transactionDate: '2026-10-16',
+              categoryId: 'food', // slug instead of uuid
+            },
+          ],
+        },
+        mode: 'replace',
+      },
+      { authorization: `Bearer ${token}` }
+    );
+    await handleApiRequest(restoreReq.req, restoreReq.res, db);
+    expect(restoreReq.getStatus()).toBe(200);
+    const restoredData = restoreReq.getJson();
+    const restoredFood = restoredData.categories.find((c: Category) => c.slug === 'food');
+    expect(restoredFood).toBeDefined();
+    expect(restoredFood.monthlyBudgetPaise).toBe(1200000);
+    const restoredTx = restoredData.transactions.find((t: Transaction) => t.title === 'Supermarket Groceries');
+    expect(restoredTx).toBeDefined();
+    expect(restoredTx.categoryId).toBe(restoredFood.id);
   });
 });
 

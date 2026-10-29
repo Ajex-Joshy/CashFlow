@@ -289,11 +289,13 @@ export function calculateCategoryBreakdown(
   const categoryMap = new Map<string, Category>();
   for (const cat of categories) {
     categoryMap.set(cat.id, cat);
+    if (cat.slug) categoryMap.set(cat.slug.toLowerCase(), cat);
+    if (cat.name) categoryMap.set(cat.name.toLowerCase(), cat);
   }
 
   const totals = new Map<
     string,
-    { amountPaise: number; count: number; fallbackName?: string; fallbackColor?: string; fallbackIcon?: string }
+    { amountPaise: number; count: number; category: Category | null; fallbackName?: string; fallbackColor?: string; fallbackIcon?: string }
   >();
   let grandTotalExpensePaise = 0;
 
@@ -306,30 +308,36 @@ export function calculateCategoryBreakdown(
       continue;
     }
 
-    const catId = tx.categoryId || 'uncategorized';
-    const existing = totals.get(catId) || {
+    const matchedCat = tx.categoryId
+      ? categoryMap.get(tx.categoryId) || categoryMap.get(tx.categoryId.toLowerCase()) || null
+      : null;
+    const catKey = matchedCat ? matchedCat.id : tx.categoryId || 'uncategorized';
+
+    const existing = totals.get(catKey) || {
       amountPaise: 0,
       count: 0,
+      category: matchedCat,
       fallbackName: tx.categoryName,
       fallbackColor: tx.categoryColor,
       fallbackIcon: tx.categoryIcon,
     };
     existing.amountPaise += tx.amountPaise;
     existing.count += 1;
-    totals.set(catId, existing);
+    if (matchedCat && !existing.category) existing.category = matchedCat;
+    totals.set(catKey, existing);
     grandTotalExpensePaise += tx.amountPaise;
   }
 
   const items: CategoryBreakdownItem[] = [];
   for (const [catId, stat] of totals.entries()) {
-    const cat = categoryMap.get(catId);
+    const cat = stat.category || categoryMap.get(catId);
     const percentageOfTotal =
       grandTotalExpensePaise > 0
         ? Math.round((stat.amountPaise / grandTotalExpensePaise) * 1000) / 10
         : 0;
 
     items.push({
-      categoryId: catId,
+      categoryId: cat ? cat.id : catId,
       name: cat?.name || stat.fallbackName || 'Uncategorized',
       color: cat?.color || stat.fallbackColor || '#64748B',
       icon: cat?.icon || stat.fallbackIcon || 'Layers',
