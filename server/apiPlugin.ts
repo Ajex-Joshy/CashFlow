@@ -312,6 +312,7 @@ function getTransactionsForUser(db: DatabaseSync, userId: string) {
       r.meal_slot && ['morning', 'noon', 'evening', 'night', 'mess'].includes(String(r.meal_slot))
         ? (String(r.meal_slot) as 'morning' | 'noon' | 'evening' | 'night' | 'mess')
         : null,
+    placeName: r.place_name ? String(r.place_name) : null,
     notes: r.notes ? String(r.notes) : null,
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
@@ -1001,9 +1002,9 @@ export async function handleApiRequest(
       const insertTx = db.prepare(`
         INSERT INTO transactions (
           id, user_id, type, title, amount_paise, transaction_date,
-          category_id, income_source, payment_method, meal_slot, notes,
+          category_id, income_source, payment_method, meal_slot, place_name, notes,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       db.exec('BEGIN');
@@ -1021,6 +1022,7 @@ export async function handleApiRequest(
             item.type === 'income' ? (item.incomeSource || item.title || null) : null,
             item.paymentMethod || null,
             item.mealSlot || null,
+            item.placeName || item.place_name || null,
             item.notes || null,
             now,
             now
@@ -1161,9 +1163,9 @@ export async function handleApiRequest(
           const insertTx = db.prepare(`
             INSERT INTO transactions (
               id, user_id, type, title, amount_paise, transaction_date,
-              category_id, income_source, payment_method, meal_slot, notes,
+              category_id, income_source, payment_method, meal_slot, place_name, notes,
               created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `);
 
           for (const t of backup.transactions) {
@@ -1204,6 +1206,7 @@ export async function handleApiRequest(
               t.type === 'income' ? (t.incomeSource || t.income_source || t.title || null) : null,
               t.paymentMethod || t.payment_method || null,
               t.mealSlot || t.meal_slot || null,
+              t.placeName || t.place_name || null,
               t.notes || null,
               now,
               now
@@ -1296,13 +1299,18 @@ export async function handleApiRequest(
           }
         }
 
+        const placeName =
+          body.placeName && typeof body.placeName === 'string' && body.placeName.trim()
+            ? body.placeName.trim()
+            : null;
+
         const id = randomUUID();
         db.prepare(
           `
           INSERT INTO transactions (
             id, user_id, type, title, amount_paise, transaction_date,
-            category_id, income_source, payment_method, meal_slot, notes, created_at, updated_at
-          ) VALUES (?, ?, 'expense', ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
+            category_id, income_source, payment_method, meal_slot, place_name, notes, created_at, updated_at
+          ) VALUES (?, ?, 'expense', ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
         `
         ).run(
           id,
@@ -1313,6 +1321,7 @@ export async function handleApiRequest(
           categoryId,
           paymentMethod,
           mealSlot,
+          placeName,
           notes,
           now,
           now
@@ -1443,6 +1452,13 @@ export async function handleApiRequest(
                 ? String(existing.meal_slot)
                 : null;
 
+          const placeName =
+            body.placeName !== undefined
+              ? (body.placeName && typeof body.placeName === 'string' && body.placeName.trim()
+                  ? body.placeName.trim()
+                  : null)
+              : (existing.place_name ? String(existing.place_name) : null);
+
           db.prepare(
             `
             UPDATE transactions
@@ -1454,6 +1470,7 @@ export async function handleApiRequest(
                 income_source = NULL,
                 payment_method = ?,
                 meal_slot = ?,
+                place_name = ?,
                 notes = ?,
                 updated_at = ?
             WHERE id = ? AND user_id = ?
@@ -1467,6 +1484,7 @@ export async function handleApiRequest(
               ? String(payloadToValidate.paymentMethod).trim()
               : null,
             mealSlot,
+            placeName,
             payloadToValidate.notes ? String(payloadToValidate.notes).trim() : null,
             now,
             txId,

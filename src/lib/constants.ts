@@ -209,9 +209,32 @@ export function isFoodCategory(category?: { name?: string; slug?: string } | nul
   return (
     slug === 'food' ||
     slug.startsWith('food-') ||
+    slug.includes('restaurant') ||
+    slug.includes('cafe') ||
     name.includes('food') ||
     name.includes('meal') ||
-    name.includes('dining')
+    name.includes('dining') ||
+    name.includes('restaurant') ||
+    name.includes('cafe')
+  );
+}
+
+export function isMovieCategory(category?: { name?: string; slug?: string } | null): boolean {
+  if (!category) return false;
+  const slug = (category.slug || '').toLowerCase();
+  const name = (category.name || '').toLowerCase();
+  return (
+    slug === 'movie' ||
+    slug.startsWith('movie-') ||
+    slug.includes('cinema') ||
+    slug.includes('theatre') ||
+    slug.includes('theater') ||
+    slug.includes('film') ||
+    name.includes('movie') ||
+    name.includes('cinema') ||
+    name.includes('theater') ||
+    name.includes('theatre') ||
+    name.includes('film')
   );
 }
 

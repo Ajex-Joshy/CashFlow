@@ -12,6 +12,7 @@ export interface ParsedCSVRow {
   incomeSource?: string;
   paymentMethod?: string;
   mealSlot?: MealSlot;
+  placeName?: string;
   notes?: string;
   isValid: boolean;
   error?: string;
@@ -150,6 +151,7 @@ export function parseTransactionsCSV(
   const paymentIdx = findCol('paymentmethod', 'payment', 'mode', 'method');
   const notesIdx = findCol('notes', 'note', 'remark', 'remarks');
   const mealIdx = findCol('mealtime', 'mealslot', 'meal');
+  const placeIdx = findCol('restaurant', 'theater', 'theatre', 'venue', 'place', 'restauranttheaterplace');
 
   const validRows: ParsedCSVRow[] = [];
   const invalidRows: ParsedCSVRow[] = [];
@@ -276,6 +278,7 @@ export function parseTransactionsCSV(
 
     const paymentMethod = paymentIdx !== -1 ? rawCells[paymentIdx] : undefined;
     const notes = notesIdx !== -1 ? rawCells[notesIdx] : undefined;
+    const placeName = placeIdx !== -1 && rawCells[placeIdx] ? rawCells[placeIdx].trim() : undefined;
 
     let mealSlot: MealSlot | undefined;
     if (mealIdx !== -1 && rawCells[mealIdx]) {
@@ -298,6 +301,7 @@ export function parseTransactionsCSV(
       incomeSource,
       paymentMethod: paymentMethod || undefined,
       mealSlot,
+      placeName: placeName || undefined,
       notes: notes || undefined,
       isValid: true,
     });

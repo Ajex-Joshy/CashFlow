@@ -5,8 +5,10 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Film,
   Search,
   Sparkles,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
@@ -24,6 +26,7 @@ import {
   QUICK_EXPENSE_SUGGESTIONS,
   getDefaultMealSlotByHour,
   isFoodCategory,
+  isMovieCategory,
 } from '../../lib/constants';
 import type { MealSlot } from '../../types/finance';
 
@@ -44,7 +47,9 @@ export const ExpenseModal: React.FC = () => {
   const { open, editingTransaction, defaultCategoryId } = expenseModal;
   const isEditing = Boolean(editingTransaction);
 
-  const [categoryId, setCategoryId] = useState<string>('');
+  const [categoryId, setCategoryId] = useState<string>(
+    () => editingTransaction?.categoryId || defaultCategoryId || ''
+  );
   const [categorySearch, setCategorySearch] = useState<string>('');
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState<boolean>(false);
 
@@ -53,6 +58,7 @@ export const ExpenseModal: React.FC = () => {
   const [transactionDate, setTransactionDate] = useState<string>(getTodayLocalISO());
   const [paymentMethod, setPaymentMethod] = useState<string>('UPI');
   const [mealSlot, setMealSlot] = useState<MealSlot>(getDefaultMealSlotByHour());
+  const [placeName, setPlaceName] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [keepOpen, setKeepOpen] = useState<boolean>(false);
 
@@ -102,6 +108,7 @@ export const ExpenseModal: React.FC = () => {
           (showPaymentMethod ? paymentMethodOptions[0] || 'UPI' : '')
       );
       setMealSlot(editingTransaction.mealSlot || getDefaultMealSlotByHour());
+      setPlaceName(editingTransaction.placeName || '');
       setNotes(editingTransaction.notes || '');
     } else {
       const initialCat =
@@ -115,6 +122,7 @@ export const ExpenseModal: React.FC = () => {
       setTransactionDate(getTodayLocalISO());
       setPaymentMethod(showPaymentMethod ? paymentMethodOptions[0] || 'UPI' : '');
       setMealSlot(getDefaultMealSlotByHour());
+      setPlaceName('');
       setNotes('');
     }
 
@@ -180,6 +188,34 @@ export const ExpenseModal: React.FC = () => {
     () => isFoodCategory(selectedCategory),
     [selectedCategory]
   );
+
+  const isSelectedMovie = useMemo(
+    () => isMovieCategory(selectedCategory),
+    [selectedCategory]
+  );
+
+  const recentPlaces = useMemo(() => {
+    if (!transactions) return [];
+    const target = isSelectedFood ? 'food' : isSelectedMovie ? 'movie' : null;
+    if (!target) return [];
+
+    const counts = new Map<string, number>();
+    for (const t of transactions) {
+      if (t.type !== 'expense' || !t.placeName) continue;
+      const cat = categories.find((c) => c.id === t.categoryId);
+      const isMatch =
+        (target === 'food' && isFoodCategory(cat)) ||
+        (target === 'movie' && isMovieCategory(cat));
+      if (isMatch) {
+        const name = t.placeName.trim();
+        if (name) counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name]) => name);
+  }, [transactions, categories, isSelectedFood, isSelectedMovie]);
 
   const selectedCategoryBudgetInfo = useMemo(() => {
     if (!selectedCategory?.monthlyBudgetPaise) return null;
@@ -278,6 +314,10 @@ export const ExpenseModal: React.FC = () => {
 
     try {
       const effectiveMealSlot = isSelectedFood ? mealSlot : null;
+      const effectivePlaceName =
+        isSelectedFood || isSelectedMovie || placeName.trim()
+          ? placeName.trim() || null
+          : null;
       const effectivePaymentMethod = showPaymentMethod ? paymentMethod.trim() : null;
       if (isEditing && editingTransaction) {
         const res = await updateTransaction(editingTransaction.id, {
@@ -288,6 +328,7 @@ export const ExpenseModal: React.FC = () => {
           transactionDate,
           paymentMethod: effectivePaymentMethod,
           mealSlot: effectiveMealSlot,
+          placeName: effectivePlaceName,
           notes: notes.trim() || null,
         });
         if (!res.ok) {
@@ -303,6 +344,7 @@ export const ExpenseModal: React.FC = () => {
           transactionDate,
           paymentMethod: effectivePaymentMethod,
           mealSlot: effectiveMealSlot,
+          placeName: effectivePlaceName,
           notes: notes.trim() || null,
           allowDuplicate: forceAllowDuplicate,
         });
@@ -324,6 +366,7 @@ export const ExpenseModal: React.FC = () => {
         if (keepOpen) {
           setTitle('');
           setAmountInput('');
+          setPlaceName('');
           setNotes('');
           titleInputRef.current?.focus();
         } else {
@@ -674,6 +717,100 @@ export const ExpenseModal: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Restaurant Name for Food category */}
+          {isSelectedFood && (
+            <div className="p-3.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="restaurant-name-input"
+                  className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-300"
+                >
+                  <UtensilsCrossed className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Restaurant / Cafe Name</span>
+                </label>
+                <span className="text-[11px] text-amber-700/80 dark:text-amber-400">
+                  Optional
+                </span>
+              </div>
+              <input
+                id="restaurant-name-input"
+                type="text"
+                value={placeName}
+                onChange={(e) => setPlaceName(e.target.value)}
+                placeholder="e.g. Meghana Foods, Starbucks, Empire, Subway…"
+                className="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-[#1C1F26] border border-amber-200 dark:border-amber-800/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 transition-all"
+              />
+              {recentPlaces.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[10px] uppercase tracking-wider text-amber-800 dark:text-amber-400 font-semibold mr-1">
+                    Recent:
+                  </span>
+                  {recentPlaces.map((place) => (
+                    <button
+                      key={place}
+                      type="button"
+                      onClick={() => setPlaceName(place)}
+                      className={`px-2 py-0.5 rounded-lg text-xs font-medium transition-colors ${
+                        placeName.toLowerCase() === place.toLowerCase()
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-white dark:bg-[#1C1F26] text-stone-700 dark:text-stone-300 border border-amber-200 dark:border-amber-900/60 hover:bg-amber-100 dark:hover:bg-amber-950/60'
+                      }`}
+                    >
+                      {place}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Theater Name for Movie category */}
+          {isSelectedMovie && (
+            <div className="p-3.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-800/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="theater-name-input"
+                  className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-purple-900 dark:text-purple-300"
+                >
+                  <Film className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>Theater Name</span>
+                </label>
+                <span className="text-[11px] text-purple-700/80 dark:text-purple-400">
+                  Optional • Cinema / Multiplex
+                </span>
+              </div>
+              <input
+                id="theater-name-input"
+                type="text"
+                value={placeName}
+                onChange={(e) => setPlaceName(e.target.value)}
+                placeholder="e.g. PVR Cinemas, INOX, Cinepolis, IMAX…"
+                className="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-[#1C1F26] border border-purple-200 dark:border-purple-800/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 transition-all"
+              />
+              {recentPlaces.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[10px] uppercase tracking-wider text-purple-800 dark:text-purple-400 font-semibold mr-1">
+                    Recent:
+                  </span>
+                  {recentPlaces.map((place) => (
+                    <button
+                      key={place}
+                      type="button"
+                      onClick={() => setPlaceName(place)}
+                      className={`px-2 py-0.5 rounded-lg text-xs font-medium transition-colors ${
+                        placeName.toLowerCase() === place.toLowerCase()
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-white dark:bg-[#1C1F26] text-stone-700 dark:text-stone-300 border border-purple-200 dark:border-purple-900/60 hover:bg-purple-100 dark:hover:bg-purple-950/60'
+                      }`}
+                    >
+                      {place}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Food Meal Time Selector (Morning / Noon / Evening / Night) */}
           {isSelectedFood && (

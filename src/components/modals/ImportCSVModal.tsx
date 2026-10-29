@@ -72,6 +72,7 @@ export const ImportCSVModal: React.FC<ImportCSVModalProps> = ({ isOpen, onClose 
           incomeSource: r.incomeSource,
           paymentMethod: r.paymentMethod,
           mealSlot: r.mealSlot,
+          placeName: r.placeName,
           notes: r.notes,
         }))
       );

@@ -162,9 +162,28 @@ export function mapDbCategory(row: any): Category {
   };
 }
 
+function extractPlaceAndCleanNotes(rawNotes: string | null): {
+  placeName: string | null;
+  cleanNotes: string | null;
+} {
+  if (!rawNotes) return { placeName: null, cleanNotes: null };
+  const match = rawNotes.match(/\[(?:Place|Restaurant|Theater):\s*([^\]]+)\]/i);
+  if (match) {
+    const placeName = match[1].trim();
+    const cleanNotes =
+      rawNotes.replace(/\[(?:Place|Restaurant|Theater):\s*[^\]]+\]/i, '').trim() || null;
+    return { placeName, cleanNotes };
+  }
+  return { placeName: null, cleanNotes: rawNotes };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mapDbTransaction(row: any, categories: Category[]): Transaction {
   const cat = categories.find((c) => c.id === row.category_id);
+  const extracted = extractPlaceAndCleanNotes(row.notes || null);
+  const placeName = row.place_name || extracted.placeName || null;
+  const notes = row.place_name ? (row.notes || null) : extracted.cleanNotes;
+
   return {
     id: row.id,
     userId: row.user_id,
@@ -179,7 +198,8 @@ export function mapDbTransaction(row: any, categories: Category[]): Transaction 
     incomeSource: row.income_source || null,
     paymentMethod: row.payment_method || null,
     mealSlot: row.meal_slot || null,
-    notes: row.notes || null,
+    placeName,
+    notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -589,7 +609,12 @@ export async function supabaseCreateExpense(
   input: CreateExpenseInput,
   categories: Category[]
 ) {
-  const { data, error } = await supabase
+  const placeTag = input.placeName?.trim() ? `[Place: ${input.placeName.trim()}]` : '';
+  const notesWithFallback = input.notes?.trim()
+    ? `${input.notes.trim()}${placeTag ? ` ${placeTag}` : ''}`
+    : placeTag || null;
+
+  let { data, error } = await supabase
     .from('transactions')
     .insert({
       user_id: userId,
@@ -600,10 +625,32 @@ export async function supabaseCreateExpense(
       category_id: input.categoryId,
       payment_method: input.paymentMethod || null,
       meal_slot: input.mealSlot || null,
+      place_name: input.placeName?.trim() || null,
       notes: input.notes || null,
     })
     .select()
     .single();
+
+  // If column place_name doesn't exist in Supabase yet, fallback gracefully to storing in notes
+  if (error && (error.message?.includes('place_name') || (error as any).code === '42703')) {
+    const retry = await supabase
+      .from('transactions')
+      .insert({
+        user_id: userId,
+        type: 'expense',
+        title: input.title.trim(),
+        amount_paise: input.amountPaise,
+        transaction_date: input.transactionDate,
+        category_id: input.categoryId,
+        payment_method: input.paymentMethod || null,
+        meal_slot: input.mealSlot || null,
+        notes: notesWithFallback,
+      })
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     return { ok: false, error: error?.message || 'Could not save expense' };
@@ -653,14 +700,34 @@ export async function supabaseUpdateTransaction(
   if (input.incomeSource !== undefined) updates.income_source = input.incomeSource;
   if (input.paymentMethod !== undefined) updates.payment_method = input.paymentMethod;
   if (input.mealSlot !== undefined) updates.meal_slot = input.mealSlot;
+  if (input.placeName !== undefined) updates.place_name = input.placeName?.trim() || null;
   if (input.notes !== undefined) updates.notes = input.notes;
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('transactions')
     .update(updates)
     .eq('id', id)
     .select()
     .single();
+
+  if (error && (error.message?.includes('place_name') || (error as any).code === '42703')) {
+    delete updates.place_name;
+    if (input.placeName !== undefined) {
+      const placeTag = input.placeName?.trim() ? `[Place: ${input.placeName.trim()}]` : '';
+      const baseNotes = (input.notes !== undefined ? input.notes : '') || '';
+      updates.notes = baseNotes.trim()
+        ? `${baseNotes.trim()}${placeTag ? ` ${placeTag}` : ''}`
+        : placeTag || null;
+    }
+    const retry = await supabase
+      .from('transactions')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     return { ok: false, error: error?.message || 'Could not update transaction' };
@@ -1237,6 +1304,7 @@ export async function supabaseImportTransactions(
     incomeSource?: string | null;
     paymentMethod?: string | null;
     mealSlot?: string | null;
+    placeName?: string | null;
     notes?: string | null;
   }>
 ): Promise<{ ok: boolean; count?: number; error?: string }> {
@@ -1251,6 +1319,7 @@ export async function supabaseImportTransactions(
       income_source: tx.type === 'income' ? tx.incomeSource || tx.title : null,
       payment_method: tx.paymentMethod || null,
       meal_slot: tx.mealSlot || null,
+      place_name: tx.placeName || null,
       notes: tx.notes || null,
     }));
 
@@ -1259,7 +1328,22 @@ export async function supabaseImportTransactions(
       const batch = rows.slice(i, i + BATCH_SIZE);
       const { error } = await supabase.from('transactions').insert(batch);
       if (error) {
-        return { ok: false, error: error.message };
+        if (error.message?.includes('place_name') || (error as any).code === '42703') {
+          // Fallback without place_name column
+          const fallbackBatch = batch.map((r: any) => {
+            const copy = { ...r };
+            if (copy.place_name) {
+              const tag = `[Place: ${copy.place_name}]`;
+              copy.notes = copy.notes ? `${copy.notes} ${tag}` : tag;
+            }
+            delete copy.place_name;
+            return copy;
+          });
+          const retry = await supabase.from('transactions').insert(fallbackBatch);
+          if (retry.error) return { ok: false, error: retry.error.message };
+        } else {
+          return { ok: false, error: error.message };
+        }
       }
     }
     return { ok: true, count: rows.length };
@@ -1448,6 +1532,7 @@ export async function supabaseRestoreBackup(
             income_source: t.incomeSource || t.income_source || null,
             payment_method: t.paymentMethod || t.payment_method || null,
             meal_slot: t.mealSlot || t.meal_slot || null,
+            place_name: t.placeName || t.place_name || null,
             notes: t.notes || null,
           };
         });
@@ -1455,7 +1540,19 @@ export async function supabaseRestoreBackup(
       const BATCH_SIZE = 100;
       for (let i = 0; i < txToInsert.length; i += BATCH_SIZE) {
         const batch = txToInsert.slice(i, i + BATCH_SIZE);
-        await supabase.from('transactions').insert(batch);
+        const { error } = await supabase.from('transactions').insert(batch);
+        if (error && (error.message?.includes('place_name') || (error as any).code === '42703')) {
+          const fallbackBatch = batch.map((r: any) => {
+            const copy = { ...r };
+            if (copy.place_name) {
+              const tag = `[Place: ${copy.place_name}]`;
+              copy.notes = copy.notes ? `${copy.notes} ${tag}` : tag;
+            }
+            delete copy.place_name;
+            return copy;
+          });
+          await supabase.from('transactions').insert(fallbackBatch);
+        }
       }
     }
 

@@ -83,6 +83,7 @@ export interface Transaction {
   incomeSource: string | null;
   paymentMethod: string | null;
   mealSlot: MealSlot | null;
+  placeName?: string | null; // Restaurant name (Food), Theater name (Movie), etc.
   notes: string | null;
   createdAt: string; // Trusted server/DB ISO UTC timestamp
   updatedAt: string;
@@ -95,6 +96,7 @@ export interface CreateExpenseInput {
   transactionDate: string; // YYYY-MM-DD
   paymentMethod?: string | null;
   mealSlot?: MealSlot | null;
+  placeName?: string | null;
   notes?: string | null;
   allowDuplicate?: boolean;
 }
@@ -117,6 +119,7 @@ export interface UpdateTransactionInput {
   transactionDate?: string;
   paymentMethod?: string | null;
   mealSlot?: MealSlot | null;
+  placeName?: string | null;
   notes?: string | null;
 }
 

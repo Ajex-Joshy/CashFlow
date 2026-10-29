@@ -11,18 +11,26 @@ import {
   ChevronRight,
   Edit3,
   ExternalLink,
+  Film,
   Flame,
+  MapPin,
   Plus,
   Receipt,
   Sparkles,
   Target,
   Trash2,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { Category } from '../types/finance';
 import { useFinance } from '../context/FinanceContext';
 import { paiseToInputString, parseAmountToPaise } from '../lib/money';
-import { CATEGORY_COLORS, CATEGORY_ICONS } from '../lib/constants';
+import {
+  CATEGORY_COLORS,
+  CATEGORY_ICONS,
+  isFoodCategory,
+  isMovieCategory,
+} from '../lib/constants';
 import { calculateMonthBudgetSummary } from '../lib/budgeting';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 
@@ -1137,6 +1145,18 @@ export const BudgetsPage: React.FC = () => {
                         {tx.mealSlot && (
                           <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 capitalize">
                             {tx.mealSlot}
+                          </span>
+                        )}
+                        {tx.placeName && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                            {isFoodCategory(inspectCategory) ? (
+                              <UtensilsCrossed className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                            ) : isMovieCategory(inspectCategory) ? (
+                              <Film className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
+                            ) : (
+                              <MapPin className="w-2.5 h-2.5 text-stone-500" />
+                            )}
+                            <span>{tx.placeName}</span>
                           </span>
                         )}
                         {tx.paymentMethod && (

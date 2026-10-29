@@ -15,12 +15,15 @@ import {
   ArrowRight,
   ArrowUpRight,
   Edit3,
+  Film,
   Landmark,
+  MapPin,
   Plus,
   Sparkles,
   Trash2,
   TrendingDown,
   TrendingUp,
+  UtensilsCrossed,
   Wallet,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
@@ -34,7 +37,7 @@ import {
   filterAndSortTransactions,
 } from '../lib/analytics';
 import { paiseToInputString, parseAmountToPaise } from '../lib/money';
-import { MEAL_SLOT_LABELS } from '../lib/constants';
+import { MEAL_SLOT_LABELS, isFoodCategory, isMovieCategory } from '../lib/constants';
 import { Transaction } from '../types/finance';
 
 export const DashboardPage: React.FC = () => {
@@ -765,6 +768,21 @@ export const DashboardPage: React.FC = () => {
                               <span>•</span>
                               <span className="px-1.5 py-0.2 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
                                 {MEAL_SLOT_LABELS[tx.mealSlot] || tx.mealSlot}
+                              </span>
+                            </>
+                          )}
+                          {tx.placeName && (
+                            <>
+                              <span>•</span>
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[11px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                                {isFoodCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                  <UtensilsCrossed className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                                ) : isMovieCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                  <Film className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
+                                ) : (
+                                  <MapPin className="w-2.5 h-2.5 text-stone-500" />
+                                )}
+                                <span>{tx.placeName}</span>
                               </span>
                             </>
                           )}

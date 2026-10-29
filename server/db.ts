@@ -124,6 +124,7 @@ export function initializeSchema(db: DatabaseSync): void {
       income_source TEXT,
       payment_method TEXT,
       meal_slot TEXT CHECK (meal_slot IS NULL OR meal_slot IN ('morning', 'noon', 'evening', 'night', 'mess')),
+      place_name TEXT,
       notes TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
@@ -204,6 +205,9 @@ export function initializeSchema(db: DatabaseSync): void {
   const txColNames = new Set(txCols.map((c) => c.name));
   if (!txColNames.has('meal_slot')) {
     db.exec('ALTER TABLE transactions ADD COLUMN meal_slot TEXT;');
+  }
+  if (!txColNames.has('place_name')) {
+    db.exec('ALTER TABLE transactions ADD COLUMN place_name TEXT;');
   }
   if (txColNames.has('is_demo')) {
     db.prepare('DELETE FROM transactions WHERE is_demo = 1').run();

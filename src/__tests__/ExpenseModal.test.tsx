@@ -164,5 +164,80 @@ describe('ExpenseModal SSR render test', () => {
     expect(html).toContain('Payment Method');
     expect(html).toContain('Debit Card');
   });
+
+  it('renders restaurant name for Food category and theater name for Movie category', () => {
+    const foodCat = {
+      id: 'cat-food',
+      userId: 'u1',
+      name: 'Food',
+      slug: 'food',
+      color: '#D97706',
+      icon: 'Utensils',
+      type: 'expense' as const,
+      monthlyBudgetPaise: null,
+      isDefault: true,
+      isArchived: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+
+    const movieCat = {
+      id: 'cat-movie',
+      userId: 'u1',
+      name: 'Movie',
+      slug: 'movie',
+      color: '#9333EA',
+      icon: 'Film',
+      type: 'expense' as const,
+      monthlyBudgetPaise: null,
+      isDefault: true,
+      isArchived: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+
+    // 1. Food Category
+    vi.spyOn(FinanceContext, 'useFinance').mockReturnValue({
+      user: null,
+      categories: [foodCat, movieCat],
+      activeCategories: [foodCat, movieCat],
+      transactions: [],
+      expenseModal: {
+        open: true,
+        editingTransaction: null,
+        defaultCategoryId: 'cat-food',
+      },
+      closeExpenseModal: vi.fn(),
+      createExpense: vi.fn(),
+      updateTransaction: vi.fn(),
+      formatCurrency: (paise: number) => `₹${paise / 100}`,
+      setActivePage: vi.fn(),
+    } as unknown as ReturnType<typeof FinanceContext.useFinance>);
+
+    const foodHtml = ReactDOMServer.renderToString(<ExpenseModal />);
+    expect(foodHtml).toContain('Restaurant / Cafe Name');
+    expect(foodHtml).toContain('Food Meal Time');
+
+    // 2. Movie Category
+    vi.spyOn(FinanceContext, 'useFinance').mockReturnValue({
+      user: null,
+      categories: [foodCat, movieCat],
+      activeCategories: [foodCat, movieCat],
+      transactions: [],
+      expenseModal: {
+        open: true,
+        editingTransaction: null,
+        defaultCategoryId: 'cat-movie',
+      },
+      closeExpenseModal: vi.fn(),
+      createExpense: vi.fn(),
+      updateTransaction: vi.fn(),
+      formatCurrency: (paise: number) => `₹${paise / 100}`,
+      setActivePage: vi.fn(),
+    } as unknown as ReturnType<typeof FinanceContext.useFinance>);
+
+    const movieHtml = ReactDOMServer.renderToString(<ExpenseModal />);
+    expect(movieHtml).toContain('Theater Name');
+  });
 });
 

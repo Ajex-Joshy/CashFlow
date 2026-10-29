@@ -4,9 +4,12 @@ import {
   ArrowUpDown,
   Download,
   Edit3,
+  Film,
   Filter,
+  MapPin,
   Search,
   Trash2,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
@@ -14,7 +17,13 @@ import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { ConfirmDialog } from '../components/modals/ConfirmDialog';
 import { filterAndSortTransactions, transactionsToCSV } from '../lib/analytics';
 import { getTodayLocalISO } from '../lib/money';
-import { MEAL_SLOTS, MEAL_SLOT_LABELS, PAYMENT_METHODS } from '../lib/constants';
+import {
+  MEAL_SLOTS,
+  MEAL_SLOT_LABELS,
+  PAYMENT_METHODS,
+  isFoodCategory,
+  isMovieCategory,
+} from '../lib/constants';
 import { MealSlot, Transaction } from '../types/finance';
 
 export const TransactionsPage: React.FC = () => {
@@ -418,6 +427,21 @@ export const TransactionsPage: React.FC = () => {
                               </span>
                             </>
                           )}
+                          {tx.placeName && (
+                            <>
+                              <span>•</span>
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                                {isFoodCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                  <UtensilsCrossed className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                                ) : isMovieCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                  <Film className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
+                                ) : (
+                                  <MapPin className="w-2.5 h-2.5 text-stone-500" />
+                                )}
+                                <span>{tx.placeName}</span>
+                              </span>
+                            </>
+                          )}
                           <span>•</span>
                           <span>{formatDate(tx.transactionDate)}</span>
                           {tx.paymentMethod && (
@@ -530,6 +554,18 @@ export const TransactionsPage: React.FC = () => {
                               {tx.mealSlot && (
                                 <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
                                   {MEAL_SLOT_LABELS[tx.mealSlot] || tx.mealSlot}
+                                </span>
+                              )}
+                              {tx.placeName && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200/70 dark:border-stone-700">
+                                  {isFoodCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                    <UtensilsCrossed className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                                  ) : isMovieCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                    <Film className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
+                                  ) : (
+                                    <MapPin className="w-2.5 h-2.5 text-stone-500" />
+                                  )}
+                                  <span>{tx.placeName}</span>
                                 </span>
                               )}
                             </div>

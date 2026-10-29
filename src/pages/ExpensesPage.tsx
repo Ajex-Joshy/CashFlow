@@ -4,10 +4,13 @@ import {
   Clock,
   Download,
   Edit3,
+  Film,
   Filter,
+  MapPin,
   Plus,
   Search,
   Trash2,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
@@ -29,6 +32,7 @@ import {
   PAYMENT_METHODS,
   getDefaultMealSlotByHour,
   isFoodCategory,
+  isMovieCategory,
 } from '../lib/constants';
 import { MealSlot, Transaction } from '../types/finance';
 
@@ -53,6 +57,7 @@ export const ExpensesPage: React.FC = () => {
   const [quickMealSlot, setQuickMealSlot] = useState<MealSlot>(
     getDefaultMealSlotByHour()
   );
+  const [quickPlace, setQuickPlace] = useState('');
   const [quickDate, setQuickDate] = useState(getTodayLocalISO());
   const [quickPayment, setQuickPayment] = useState('UPI');
   const [quickError, setQuickError] = useState<string | null>(null);
@@ -88,6 +93,11 @@ export const ExpensesPage: React.FC = () => {
 
   const isQuickFood = useMemo(
     () => isFoodCategory(quickSelectedCategory),
+    [quickSelectedCategory]
+  );
+
+  const isQuickMovie = useMemo(
+    () => isMovieCategory(quickSelectedCategory),
     [quickSelectedCategory]
   );
 
@@ -182,6 +192,7 @@ export const ExpensesPage: React.FC = () => {
         transactionDate: quickDate || getTodayLocalISO(),
         paymentMethod: quickPayment || null,
         mealSlot: isQuickFood ? quickMealSlot : null,
+        placeName: (isQuickFood || isQuickMovie || quickPlace.trim()) ? quickPlace.trim() || null : null,
         allowDuplicate: true,
       });
       if (!res.ok) {
@@ -189,6 +200,7 @@ export const ExpensesPage: React.FC = () => {
       } else {
         setQuickTitle('');
         setQuickAmount('');
+        setQuickPlace('');
       }
     } finally {
       setQuickSaving(false);
@@ -325,31 +337,63 @@ export const ExpensesPage: React.FC = () => {
 
         {/* Inline Food Meal Time Pills (Morning / Noon / Evening / Night) when Food is selected */}
         {isQuickFood && (
-          <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 mr-1">
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-              <span>Food Time:</span>
+          <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 mr-1">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span>Food Time:</span>
+              </span>
+              {MEAL_SLOTS.map((slot) => {
+                const active = quickMealSlot === slot.id;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => setQuickMealSlot(slot.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                      active
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                        : 'bg-stone-50 dark:bg-[#1C1F26] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-amber-400'
+                    }`}
+                  >
+                    {slot.label}{' '}
+                    <span className={active ? 'text-amber-100 font-normal' : 'text-stone-400 font-normal'}>
+                      ({slot.id === 'mess' ? 'Tiffin' : slot.sublabel.split(' ')[0]})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 shrink-0">
+                <UtensilsCrossed className="w-3.5 h-3.5 text-amber-600" />
+                <span>Restaurant:</span>
+              </span>
+              <input
+                type="text"
+                value={quickPlace}
+                onChange={(e) => setQuickPlace(e.target.value)}
+                placeholder="Optional (e.g., Starbucks, Meghana Foods)"
+                className="max-w-xs flex-1 px-2.5 py-1 text-xs rounded-lg bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Inline Theater input when Movie is selected */}
+        {isQuickMovie && (
+          <div className="mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-purple-800 dark:text-purple-300 shrink-0">
+              <Film className="w-3.5 h-3.5 text-purple-600" />
+              <span>Theater Name:</span>
             </span>
-            {MEAL_SLOTS.map((slot) => {
-              const active = quickMealSlot === slot.id;
-              return (
-                <button
-                  key={slot.id}
-                  type="button"
-                  onClick={() => setQuickMealSlot(slot.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all ${
-                    active
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                      : 'bg-stone-50 dark:bg-[#1C1F26] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-amber-400'
-                  }`}
-                >
-                  {slot.label}{' '}
-                  <span className={active ? 'text-amber-100 font-normal' : 'text-stone-400 font-normal'}>
-                    ({slot.id === 'mess' ? 'Tiffin' : slot.sublabel.split(' ')[0]})
-                  </span>
-                </button>
-              );
-            })}
+            <input
+              type="text"
+              value={quickPlace}
+              onChange={(e) => setQuickPlace(e.target.value)}
+              placeholder="Optional (e.g., PVR Cinemas, INOX)"
+              className="max-w-xs flex-1 px-2.5 py-1 text-xs rounded-lg bg-stone-50 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none"
+            />
           </div>
         )}
 
@@ -682,6 +726,21 @@ export const ExpensesPage: React.FC = () => {
                             </span>
                           </>
                         )}
+                        {tx.placeName && (
+                          <>
+                            <span>•</span>
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                              {isFoodCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                <UtensilsCrossed className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                              ) : isMovieCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                <Film className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
+                              ) : (
+                                <MapPin className="w-2.5 h-2.5 text-stone-500" />
+                              )}
+                              <span>{tx.placeName}</span>
+                            </span>
+                          </>
+                        )}
                         <span>•</span>
                         <span>{formatDate(tx.transactionDate)}</span>
                         {tx.paymentMethod && (
@@ -771,6 +830,18 @@ export const ExpensesPage: React.FC = () => {
                           {tx.mealSlot && (
                             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
                               {MEAL_SLOT_LABELS[tx.mealSlot] || tx.mealSlot}
+                            </span>
+                          )}
+                          {tx.placeName && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200/70 dark:border-stone-700">
+                              {isFoodCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                <UtensilsCrossed className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                              ) : isMovieCategory(categories.find((c) => c.id === tx.categoryId)) ? (
+                                <Film className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
+                              ) : (
+                                <MapPin className="w-2.5 h-2.5 text-stone-500" />
+                              )}
+                              <span>{tx.placeName}</span>
                             </span>
                           )}
                         </div>
