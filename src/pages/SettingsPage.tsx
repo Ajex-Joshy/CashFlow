@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   Check,
+  CheckCircle2,
+  Cloud,
   CreditCard,
   Database,
   Download,
@@ -10,6 +12,7 @@ import {
   FileSpreadsheet,
   Globe,
   Landmark,
+  Loader2,
   LogOut,
   Palette,
   Plus,
@@ -24,6 +27,15 @@ import { useFinance } from '../context/FinanceContext';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { ImportCSVModal } from '../components/modals/ImportCSVModal';
 import { RestoreBackupModal } from '../components/modals/RestoreBackupModal';
+import { DriveRestoreModal } from '../components/modals/DriveRestoreModal';
+import {
+  getStoredSyncState,
+  getValidDriveAccessToken,
+  GoogleDriveSyncState,
+  requestGoogleDriveAccessToken,
+  saveStoredSyncState,
+  uploadBackupToDrive,
+} from '../lib/googleDriveService';
 import {
   CurrencyCode,
   DateFormatOption,
@@ -59,6 +71,8 @@ export const SettingsPage: React.FC = () => {
     updateProfile,
     resetAllData,
     logoutUser,
+    googleClientId,
+    addToast,
   } = useFinance();
 
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -120,6 +134,114 @@ export const SettingsPage: React.FC = () => {
   // Import / Restore Modals
   const [importCsvOpen, setImportCsvOpen] = useState(false);
   const [restoreBackupOpen, setRestoreBackupOpen] = useState(false);
+
+  // Google Drive Cloud Auto-Backup State
+  const [driveSyncState, setDriveSyncState] = useState<GoogleDriveSyncState>(getStoredSyncState);
+  const [isConnectingDrive, setIsConnectingDrive] = useState(false);
+  const [isBackingUpDrive, setIsBackingUpDrive] = useState(false);
+  const [driveRestoreOpen, setDriveRestoreOpen] = useState(false);
+
+  const effectiveGoogleClientId =
+    googleClientId ||
+    (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string) ||
+    '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com';
+
+  const handleConnectDrive = async () => {
+    setIsConnectingDrive(true);
+    try {
+      const res = await requestGoogleDriveAccessToken(effectiveGoogleClientId, user?.email, 'consent');
+      if (res.token) {
+        const nextState = saveStoredSyncState({
+          enabled: true,
+          connectedEmail: user?.email || 'Google Account',
+        });
+        setDriveSyncState(nextState);
+
+        // Upload initial baseline backup
+        const backupPayload = {
+          exportedAt: new Date().toISOString(),
+          user,
+          categories,
+          transactions,
+          assets,
+          liabilities,
+        };
+        await uploadBackupToDrive(res.token, backupPayload, effectiveGoogleClientId);
+        setDriveSyncState(getStoredSyncState());
+
+        addToast({
+          type: 'success',
+          title: 'Google Drive Connected',
+          description: 'Created "CashFlow Backups" folder and saved initial backup.',
+        });
+      }
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Connection Failed',
+        description: err?.message || 'Could not connect Google Drive.',
+      });
+    } finally {
+      setIsConnectingDrive(false);
+    }
+  };
+
+  const handleBackupNowDrive = async () => {
+    if (isBackingUpDrive) return;
+    setIsBackingUpDrive(true);
+    try {
+      const token = await getValidDriveAccessToken(effectiveGoogleClientId, user?.email);
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        user,
+        categories,
+        transactions,
+        assets,
+        liabilities,
+      };
+      const result = await uploadBackupToDrive(token, backupPayload, effectiveGoogleClientId);
+      setDriveSyncState(getStoredSyncState());
+      addToast({
+        type: 'success',
+        title: 'Backup Uploaded',
+        description: `Successfully saved ${result.fileName} in Google Drive.`,
+      });
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Backup Failed',
+        description: err?.message || 'Could not upload backup to Google Drive.',
+      });
+    } finally {
+      setIsBackingUpDrive(false);
+    }
+  };
+
+  const handleToggleAutoBackup = (enabled: boolean) => {
+    const nextState = saveStoredSyncState({ enabled });
+    setDriveSyncState(nextState);
+  };
+
+  const handleChangeCadence = (cadence: 'daily' | 'weekly') => {
+    const nextState = saveStoredSyncState({ cadence });
+    setDriveSyncState(nextState);
+  };
+
+  const handleDisconnectDrive = () => {
+    const nextState = saveStoredSyncState({
+      enabled: false,
+      connectedEmail: null,
+      folderId: null,
+    });
+    localStorage.removeItem('cashflow_gdrive_access_token');
+    localStorage.removeItem('cashflow_gdrive_token_expiry');
+    setDriveSyncState(nextState);
+    addToast({
+      type: 'info',
+      title: 'Google Drive Disconnected',
+      description: 'Auto-backup disabled. Existing files in your Drive were not deleted.',
+    });
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -1177,6 +1299,173 @@ export const SettingsPage: React.FC = () => {
         </section>
       </form>
 
+      {/* Google Drive Cloud Auto-Backup */}
+      <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">
+                  Google Drive Cloud Auto-Backup
+                </h2>
+                {driveSyncState.connectedEmail ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Connected
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-500">
+                    Not Connected
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                Automatically back up your transactions, custom categories, and net worth ledger to a dedicated private folder in your Google Drive.
+              </p>
+            </div>
+          </div>
+
+          {!driveSyncState.connectedEmail && (
+            <button
+              type="button"
+              onClick={handleConnectDrive}
+              disabled={isConnectingDrive}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-95 disabled:opacity-50"
+            >
+              {isConnectingDrive ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Cloud className="w-4 h-4" />
+              )}
+              <span>{isConnectingDrive ? 'Connecting Drive...' : 'Connect Google Drive'}</span>
+            </button>
+          )}
+        </div>
+
+        {driveSyncState.connectedEmail ? (
+          <div className="space-y-4 pt-2 border-t border-stone-100 dark:border-stone-800">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Account Card */}
+              <div className="p-3.5 rounded-xl bg-stone-50/80 dark:bg-[#1C1F26] border border-stone-200/80 dark:border-stone-800">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                  Target Account
+                </span>
+                <p className="text-xs font-bold text-stone-900 dark:text-white mt-1 truncate">
+                  {driveSyncState.connectedEmail}
+                </p>
+                <p className="text-[11px] text-stone-400 mt-0.5">
+                  Folder: CashFlow Backups
+                </p>
+              </div>
+
+              {/* Status & Cadence */}
+              <div className="p-3.5 rounded-xl bg-stone-50/80 dark:bg-[#1C1F26] border border-stone-200/80 dark:border-stone-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                    Backup Cadence
+                  </span>
+                  <select
+                    value={driveSyncState.cadence}
+                    onChange={(e) => handleChangeCadence(e.target.value as 'daily' | 'weekly')}
+                    className="text-[11px] font-semibold bg-transparent text-emerald-700 dark:text-emerald-400 border-none p-0 focus:ring-0 cursor-pointer"
+                  >
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between mt-1">
+                  <span className="text-xs font-bold text-stone-900 dark:text-white">
+                    {driveSyncState.enabled ? 'Auto-Sync Active' : 'Auto-Sync Paused'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={driveSyncState.enabled}
+                    onClick={() => handleToggleAutoBackup(!driveSyncState.enabled)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                      driveSyncState.enabled ? 'bg-emerald-600' : 'bg-stone-300 dark:bg-stone-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${
+                        driveSyncState.enabled ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Last Backup Snapshot */}
+              <div className="p-3.5 rounded-xl bg-stone-50/80 dark:bg-[#1C1F26] border border-stone-200/80 dark:border-stone-800">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                  Last Cloud Snapshot
+                </span>
+                <p className="text-xs font-bold text-stone-900 dark:text-white mt-1">
+                  {driveSyncState.lastBackupTime
+                    ? new Date(driveSyncState.lastBackupTime).toLocaleString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'No snapshot taken yet'}
+                </p>
+                <p className="text-[11px] text-stone-400 mt-0.5">
+                  Rolling retention: 10 files
+                </p>
+              </div>
+            </div>
+
+            {/* Actions: Backup Now / View & Restore / Disconnect */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleBackupNowDrive}
+                  disabled={isBackingUpDrive}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-95 disabled:opacity-50"
+                >
+                  {isBackingUpDrive ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isBackingUpDrive ? 'Uploading to Drive...' : 'Back Up to Drive Now'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDriveRestoreOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 transition"
+                >
+                  <Cloud className="w-3.5 h-3.5 text-blue-500" />
+                  <span>View / Restore from Drive</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleDisconnectDrive}
+                className="text-xs font-medium text-stone-400 hover:text-rose-600 transition"
+              >
+                Disconnect Drive
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+            <p className="leading-relaxed">
+              <strong>Zero Privacy Compromise:</strong> CashFlow requests only the restricted{' '}
+              <code className="text-[11px] px-1 py-0.5 rounded bg-blue-100 dark:bg-blue-900 font-mono">drive.file</code> scope. It can only see and write files it creates. Your personal Google Drive files, photos, and spreadsheets remain completely private and inaccessible.
+            </p>
+          </div>
+        )}
+      </section>
+
       {/* Data Export & Import */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Safe Data Export */}
@@ -1371,6 +1660,13 @@ export const SettingsPage: React.FC = () => {
       <RestoreBackupModal
         isOpen={restoreBackupOpen}
         onClose={() => setRestoreBackupOpen(false)}
+      />
+
+      {/* Google Drive Restore Modal */}
+      <DriveRestoreModal
+        isOpen={driveRestoreOpen}
+        onClose={() => setDriveRestoreOpen(false)}
+        clientId={effectiveGoogleClientId}
       />
     </div>
   );
