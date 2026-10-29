@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownLeft,
   ArrowDownRight,
   ArrowUpRight,
   Banknote,
@@ -12,9 +13,7 @@ import {
   Edit3,
   Gem,
   GraduationCap,
-  HelpCircle,
   Home,
-  Info,
   Landmark,
   Layers,
   Lock,
@@ -24,7 +23,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -128,7 +126,6 @@ export const NetWorthPage: React.FC = () => {
     const expenseTx = transactions.filter((t) => t.type === 'expense');
     if (expenseTx.length === 0) return null;
 
-    // Group expenses by year-month
     const monthlyTotals: Record<string, number> = {};
     expenseTx.forEach((tx) => {
       const ym = tx.transactionDate.slice(0, 7);
@@ -163,191 +160,224 @@ export const NetWorthPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-20 sm:pb-8">
-      {/* Page Title & Quick Actions */}
+      {/* 1. Header with Page Title & Action Buttons */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <Landmark className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900 dark:text-white flex items-center gap-2">
+            <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Landmark className="w-4 h-4" />
+            </span>
             Net Worth & Balance Sheet
           </h1>
-          <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
-            Track what you own (Assets) vs what you owe (Liabilities) to grow your true financial wealth.
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+            Track what you own versus what you owe to build long-term financial wealth.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={openAddAsset}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 transition active:scale-[0.98]"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition active:scale-95"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Add Asset</span>
           </button>
           <button
             type="button"
             onClick={openAddLiability}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-md shadow-rose-600/20 transition active:scale-[0.98]"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-stone-900 dark:bg-stone-800 hover:bg-stone-800 text-white font-semibold text-xs border border-stone-700/50 shadow-sm transition active:scale-95"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Add Debt</span>
           </button>
         </div>
       </div>
 
-      {/* Hero Net Worth Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-stone-900 via-stone-850 to-stone-950 text-white p-6 sm:p-8 shadow-xl border border-stone-800">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase font-bold tracking-wider text-stone-400">
-                Total Net Worth
-              </span>
-              <span
-                className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
-                  netWorthPaise >= 0
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                }`}
-              >
-                {netWorthPaise >= 0 ? 'Surplus / Solvent' : 'Deficit / In Debt'}
-              </span>
-            </div>
-
-            <div className="text-3xl sm:text-5xl font-black tracking-tight text-white flex items-baseline gap-2">
-              <span>{formatCurrency(netWorthPaise, { showSign: true })}</span>
-            </div>
-
-            <p className="text-xs text-stone-400 flex items-center gap-1.5 pt-1">
-              <span>Assets ({formatCurrency(totalAssetsPaise)})</span>
-              <span>−</span>
-              <span>Liabilities ({formatCurrency(totalLiabilitiesPaise)})</span>
-            </p>
+      {/* 2. Top Summary Overview Cards (Matches Ledgerly Dashboard Card Aesthetics) */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Total Net Worth Card */}
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              Total Net Worth
+            </span>
+            <span
+              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                netWorthPaise >= 0
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                  : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+              }`}
+            >
+              {netWorthPaise >= 0 ? 'Surplus' : 'Deficit'}
+            </span>
           </div>
 
-          {/* Asset vs Liability Quick Split */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:w-80">
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mb-1">
-                <ArrowUpRight className="w-4 h-4" />
-                <span>Total Assets</span>
-              </div>
-              <div className="text-lg sm:text-xl font-bold text-white truncate">
-                {formatCurrency(totalAssetsPaise)}
-              </div>
-              <div className="text-xs text-stone-400 mt-0.5">{assets.length} items</div>
-            </div>
+          <div className="mt-3">
+            <p
+              className={`text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${
+                netWorthPaise >= 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {formatCurrency(netWorthPaise, { showSign: true })}
+            </p>
+            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+              Assets ({formatCurrency(totalAssetsPaise)}) − Debts ({formatCurrency(totalLiabilitiesPaise)})
+            </p>
+          </div>
+        </div>
 
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-400 mb-1">
-                <ArrowDownRight className="w-4 h-4" />
-                <span>Total Liabilities</span>
-              </div>
-              <div className="text-lg sm:text-xl font-bold text-white truncate">
-                {formatCurrency(totalLiabilitiesPaise)}
-              </div>
-              <div className="text-xs text-stone-400 mt-0.5">{liabilities.length} items</div>
+        {/* Total Assets Card */}
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              Total Assets
+            </span>
+            <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <ArrowUpRight className="w-4 h-4" />
+            </span>
+          </div>
+
+          <div className="mt-3">
+            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-white tabular-nums">
+              {formatCurrency(totalAssetsPaise)}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
+              <span>{assets.length} {assets.length === 1 ? 'asset item' : 'asset items'}</span>
+              <button
+                type="button"
+                onClick={openAddAsset}
+                className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+              >
+                + Add
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Ambient Decorative Glow */}
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-      </div>
-
-      {/* KPI Financial Health Metrics Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Liquid Net Worth */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-xs">
-          <div className="flex items-center justify-between mb-1">
+        {/* Total Liabilities Card */}
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              Total Liabilities
+            </span>
+            <span className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <ArrowDownRight className="w-4 h-4" />
+            </span>
+          </div>
+
+          <div className="mt-3">
+            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-white tabular-nums">
+              {formatCurrency(totalLiabilitiesPaise)}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
+              <span>{liabilities.length} {liabilities.length === 1 ? 'debt item' : 'debt items'}</span>
+              <button
+                type="button"
+                onClick={openAddLiability}
+                className="text-rose-600 dark:text-rose-400 font-semibold hover:underline"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Financial Health & Runway Metrics (4-Card Strip) */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Liquid Net Worth */}
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-4 shadow-subtle">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
               Liquid Net Worth
             </span>
-            <Wallet className="w-4 h-4 text-emerald-500" />
+            <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-stone-100">
+          <div className="text-base sm:text-lg font-bold text-stone-900 dark:text-white tabular-nums">
             {formatCurrency(liquidNetWorthPaise)}
           </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            Liquid assets minus short-term dues
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+            Cash & liquid funds minus card dues
           </p>
         </div>
 
         {/* Emergency Runway */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-xs">
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-4 shadow-subtle">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
               Emergency Runway
             </span>
-            <ShieldCheck className="w-4 h-4 text-blue-500" />
+            <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           </div>
-          <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-stone-100">
+          <div className="text-base sm:text-lg font-bold text-stone-900 dark:text-white tabular-nums">
             {runwayMonths !== null ? `${runwayMonths} Months` : 'N/A'}
           </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            Based on your monthly spend rate
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+            Months of living expenses covered
           </p>
         </div>
 
         {/* Debt-to-Asset Ratio */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-xs">
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-4 shadow-subtle">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-              Debt Ratio
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              Debt-to-Asset
             </span>
             {debtToAssetRatio > 40 ? (
-              <ShieldAlert className="w-4 h-4 text-amber-500" />
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
             ) : (
-              <TrendingDown className="w-4 h-4 text-emerald-500" />
+              <TrendingDown className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-lg sm:text-xl font-bold text-stone-900 dark:text-stone-100">
+            <span className="text-base sm:text-lg font-bold text-stone-900 dark:text-white tabular-nums">
               {debtToAssetRatio}%
             </span>
             <span
-              className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+              className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
                 debtToAssetRatio < 25
-                  ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                   : debtToAssetRatio < 50
-                  ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
-                  : 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                  ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
               }`}
             >
-              {debtToAssetRatio < 25 ? 'Low Risk' : debtToAssetRatio < 50 ? 'Moderate' : 'High Debt'}
+              {debtToAssetRatio < 25 ? 'Low' : debtToAssetRatio < 50 ? 'Moderate' : 'High'}
             </span>
           </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            Total Debt / Total Assets
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+            Liabilities ÷ Total Assets
           </p>
         </div>
 
-        {/* Monthly EMI Burden */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-xs">
+        {/* Monthly EMI Outflow */}
+        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-4 shadow-subtle">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
               Monthly EMIs
             </span>
-            <Receipt className="w-4 h-4 text-rose-500" />
+            <Receipt className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
           </div>
-          <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-stone-100">
+          <div className="text-base sm:text-lg font-bold text-stone-900 dark:text-white tabular-nums">
             {formatCurrency(totalMonthlyEmiPaise)}
           </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-            Committed debt payments / month
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+            Fixed monthly debt commitments
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Mobile Tab Filter Bar */}
-      <div className="flex sm:hidden items-center p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl">
+      {/* 4. Mobile Filter Toggle */}
+      <div className="flex sm:hidden items-center p-1 bg-stone-200/60 dark:bg-stone-800/60 rounded-xl">
         <button
           type="button"
           onClick={() => setActiveTab('all')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-xl transition ${
+          className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
             activeTab === 'all'
-              ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-white shadow-xs'
+              ? 'bg-white dark:bg-[#14161B] text-stone-900 dark:text-white shadow-xs'
               : 'text-stone-600 dark:text-stone-400'
           }`}
         >
@@ -356,9 +386,9 @@ export const NetWorthPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('assets')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-xl transition ${
+          className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
             activeTab === 'assets'
-              ? 'bg-white dark:bg-stone-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+              ? 'bg-white dark:bg-[#14161B] text-emerald-600 dark:text-emerald-400 shadow-xs'
               : 'text-stone-600 dark:text-stone-400'
           }`}
         >
@@ -367,25 +397,25 @@ export const NetWorthPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('liabilities')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-xl transition ${
+          className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
             activeTab === 'liabilities'
-              ? 'bg-white dark:bg-stone-900 text-rose-600 dark:text-rose-400 shadow-xs'
+              ? 'bg-white dark:bg-[#14161B] text-rose-600 dark:text-rose-400 shadow-xs'
               : 'text-stone-600 dark:text-stone-400'
           }`}
         >
-          Liabilities ({liabilities.length})
+          Debts ({liabilities.length})
         </button>
       </div>
 
-      {/* Two-Column Responsive Layout: Assets on Left, Liabilities on Right */}
+      {/* 5. Two-Column Balance Sheet (Assets on Left, Liabilities on Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* ASSETS SECTION */}
+        {/* ASSETS COLUMN */}
         {(activeTab === 'all' || activeTab === 'assets') && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">
                   Assets ({assets.length})
                 </h2>
               </div>
@@ -400,25 +430,25 @@ export const NetWorthPage: React.FC = () => {
             </div>
 
             {assets.length === 0 ? (
-              <div className="p-8 text-center rounded-3xl border-2 border-dashed border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/30">
-                <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
-                  <Landmark className="w-6 h-6" />
+              <div className="p-8 text-center rounded-2xl border-2 border-dashed border-stone-200 dark:border-stone-800 bg-white/50 dark:bg-[#14161B]/50">
+                <div className="w-10 h-10 mx-auto rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2.5">
+                  <Landmark className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">No assets recorded</h3>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-xs mx-auto">
-                  Add your bank accounts, cash, investments, EPF, or properties to calculate your real net worth.
+                <h3 className="text-xs font-bold text-stone-900 dark:text-white">No assets recorded</h3>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 max-w-xs mx-auto">
+                  Add bank accounts, cash, investments, EPF, or properties to calculate your real net worth.
                 </p>
                 <button
                   type="button"
                   onClick={openAddAsset}
-                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
+                  className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add First Asset</span>
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {assets.map((asset) => {
                   const meta = ASSET_CATEGORIES.find((c) => c.id === asset.category) || {
                     id: 'other',
@@ -433,37 +463,37 @@ export const NetWorthPage: React.FC = () => {
                   return (
                     <div
                       key={asset.id}
-                      className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-emerald-300 dark:hover:border-emerald-800/60 shadow-xs transition group"
+                      className="p-3.5 rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 shadow-subtle hover:border-emerald-300 dark:hover:border-emerald-800/60 transition group"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3 min-w-0">
                           <span
-                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white shadow-xs"
+                            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white shadow-xs"
                             style={{ backgroundColor: meta.color }}
                           >
-                            <IconComp className="w-5 h-5" />
+                            <IconComp className="w-4 h-4" />
                           </span>
 
                           <div className="min-w-0">
-                            <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                            <h4 className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white truncate">
                               {asset.name}
                             </h4>
                             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                              <span className="text-xs text-stone-500 dark:text-stone-400">
+                              <span className="text-[11px] text-stone-500 dark:text-stone-400">
                                 {meta.label}
                               </span>
                               {asset.institutionOrPlatform && (
                                 <>
                                   <span className="text-stone-300 dark:text-stone-700">•</span>
-                                  <span className="text-xs text-stone-600 dark:text-stone-300 font-medium">
+                                  <span className="text-[11px] text-stone-600 dark:text-stone-300 font-medium">
                                     {asset.institutionOrPlatform}
                                   </span>
                                 </>
                               )}
                               <span
-                                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                                className={`text-[10px] px-1.5 py-0.2 rounded-full font-medium ${
                                   asset.isLiquid
-                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                                     : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
                                 }`}
                               >
@@ -471,7 +501,7 @@ export const NetWorthPage: React.FC = () => {
                               </span>
                             </div>
                             {asset.notes && (
-                              <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 italic line-clamp-1">
+                              <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-1 italic line-clamp-1">
                                 {asset.notes}
                               </p>
                             )}
@@ -479,14 +509,14 @@ export const NetWorthPage: React.FC = () => {
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                          <div className="text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                             {formatCurrency(asset.valuePaise)}
                           </div>
                           <div className="flex items-center justify-end gap-1 mt-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             <button
                               type="button"
                               onClick={() => openEditAsset(asset)}
-                              className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                              className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-md hover:bg-stone-100 dark:hover:bg-stone-800 transition"
                               title="Edit valuation"
                               aria-label="Edit asset"
                             >
@@ -495,7 +525,7 @@ export const NetWorthPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setDeletingAsset(asset)}
-                              className="p-1.5 text-stone-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition"
+                              className="p-1 text-stone-400 hover:text-red-600 dark:hover:text-red-400 rounded-md hover:bg-red-50 dark:hover:bg-red-950/30 transition"
                               title="Delete asset"
                               aria-label="Delete asset"
                             >
@@ -512,13 +542,13 @@ export const NetWorthPage: React.FC = () => {
           </div>
         )}
 
-        {/* LIABILITIES SECTION */}
+        {/* LIABILITIES COLUMN */}
         {(activeTab === 'all' || activeTab === 'liabilities') && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">
                   Liabilities & Debts ({liabilities.length})
                 </h2>
               </div>
@@ -533,25 +563,25 @@ export const NetWorthPage: React.FC = () => {
             </div>
 
             {liabilities.length === 0 ? (
-              <div className="p-8 text-center rounded-3xl border-2 border-dashed border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/30">
-                <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-3">
-                  <CreditCard className="w-6 h-6" />
+              <div className="p-8 text-center rounded-2xl border-2 border-dashed border-stone-200 dark:border-stone-800 bg-white/50 dark:bg-[#14161B]/50">
+                <div className="w-10 h-10 mx-auto rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2.5">
+                  <CreditCard className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">No debts recorded</h3>
-                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-xs mx-auto">
-                  Debt-free! Or add your credit cards, BNPL, personal/education loans to track payoff timelines.
+                <h3 className="text-xs font-bold text-stone-900 dark:text-white">No debts recorded</h3>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1 max-w-xs mx-auto">
+                  You are debt-free! Or add credit cards, BNPL, or loans to track repayment progress.
                 </p>
                 <button
                   type="button"
                   onClick={openAddLiability}
-                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition"
+                  className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add First Debt</span>
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {liabilities.map((liability) => {
                   const meta = LIABILITY_CATEGORIES.find((c) => c.id === liability.category) || {
                     id: 'other',
@@ -562,7 +592,6 @@ export const NetWorthPage: React.FC = () => {
                   };
                   const IconComp = LIABILITY_ICON_MAP[meta.icon] || Layers;
 
-                  // Progress calculation if original loan exists
                   const hasOriginal =
                     liability.originalAmountPaise && liability.originalAmountPaise > 0;
                   const paidPaise = hasOriginal
@@ -575,49 +604,49 @@ export const NetWorthPage: React.FC = () => {
                   return (
                     <div
                       key={liability.id}
-                      className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-rose-300 dark:hover:border-rose-800/60 shadow-xs transition group"
+                      className="p-3.5 rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 shadow-subtle hover:border-rose-300 dark:hover:border-rose-800/60 transition group"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3 min-w-0">
                           <span
-                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white shadow-xs"
+                            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white shadow-xs"
                             style={{ backgroundColor: meta.color }}
                           >
-                            <IconComp className="w-5 h-5" />
+                            <IconComp className="w-4 h-4" />
                           </span>
 
                           <div className="min-w-0">
-                            <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                            <h4 className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white truncate">
                               {liability.name}
                             </h4>
                             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                              <span className="text-xs text-stone-500 dark:text-stone-400">
+                              <span className="text-[11px] text-stone-500 dark:text-stone-400">
                                 {meta.label}
                               </span>
                               {liability.lenderOrInstitution && (
                                 <>
                                   <span className="text-stone-300 dark:text-stone-700">•</span>
-                                  <span className="text-xs text-stone-600 dark:text-stone-300 font-medium">
+                                  <span className="text-[11px] text-stone-600 dark:text-stone-300 font-medium">
                                     {liability.lenderOrInstitution}
                                   </span>
                                 </>
                               )}
                               {liability.dueDateDay && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
+                                <span className="text-[10px] px-1.5 py-0.2 rounded-full font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/50 dark:border-amber-900/50">
                                   Due {liability.dueDateDay}th
                                 </span>
                               )}
                             </div>
 
                             {/* Loan Terms Badge (EMI, Interest) */}
-                            <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs text-stone-500 dark:text-stone-400">
+                            <div className="flex items-center gap-2 mt-1 flex-wrap text-[11px] text-stone-500 dark:text-stone-400">
                               {liability.monthlyEmiPaise && liability.monthlyEmiPaise > 0 && (
                                 <span className="font-semibold text-rose-600 dark:text-rose-400">
                                   EMI: {formatCurrency(liability.monthlyEmiPaise)}/mo
                                 </span>
                               )}
                               {liability.interestRatePercent && (
-                                <span className="text-[11px] bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 rounded text-stone-600 dark:text-stone-300">
+                                <span className="text-[10px] bg-stone-100 dark:bg-stone-800 px-1.5 py-0.2 rounded text-stone-600 dark:text-stone-300">
                                   {liability.interestRatePercent}% p.a.
                                 </span>
                               )}
@@ -625,12 +654,12 @@ export const NetWorthPage: React.FC = () => {
 
                             {/* Loan Repayment Progress Bar */}
                             {hasOriginal && (
-                              <div className="mt-2.5 w-full">
-                                <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 mb-1">
+                              <div className="mt-2 w-full">
+                                <div className="flex items-center justify-between text-[10px] text-stone-500 dark:text-stone-400 mb-0.5">
                                   <span>{progressPercent}% paid</span>
-                                  <span>Original: {formatCurrency(liability.originalAmountPaise!)}</span>
+                                  <span>Orig: {formatCurrency(liability.originalAmountPaise!)}</span>
                                 </div>
-                                <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                                <div className="w-full h-1 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
                                   <div
                                     className="h-full bg-emerald-500 rounded-full transition-all duration-500"
                                     style={{ width: `${progressPercent}%` }}
@@ -640,7 +669,7 @@ export const NetWorthPage: React.FC = () => {
                             )}
 
                             {liability.notes && (
-                              <p className="text-xs text-stone-400 dark:text-stone-500 mt-1 italic line-clamp-1">
+                              <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-1 italic line-clamp-1">
                                 {liability.notes}
                               </p>
                             )}
@@ -648,14 +677,14 @@ export const NetWorthPage: React.FC = () => {
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="text-base sm:text-lg font-bold text-rose-600 dark:text-rose-400">
+                          <div className="text-sm sm:text-base font-bold text-rose-600 dark:text-rose-400 tabular-nums">
                             {formatCurrency(liability.currentBalancePaise)}
                           </div>
                           <div className="flex items-center justify-end gap-1 mt-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             <button
                               type="button"
                               onClick={() => openEditLiability(liability)}
-                              className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                              className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-md hover:bg-stone-100 dark:hover:bg-stone-800 transition"
                               title="Edit balance"
                               aria-label="Edit liability"
                             >
@@ -664,7 +693,7 @@ export const NetWorthPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setDeletingLiability(liability)}
-                              className="p-1.5 text-stone-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition"
+                              className="p-1 text-stone-400 hover:text-red-600 dark:hover:text-red-400 rounded-md hover:bg-red-50 dark:hover:bg-red-950/30 transition"
                               title="Delete liability"
                               aria-label="Delete liability"
                             >
