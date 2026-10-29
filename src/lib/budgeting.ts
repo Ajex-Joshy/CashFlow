@@ -34,12 +34,18 @@ export interface MonthBudgetSummary {
   totalExpensePaise: number;
   totalBudgetPaise: number;
   totalBudgetRemainingPaise: number;
+  isOverallOverbudget: boolean;
 
   safeDailySpendPaise: number;
   overbudgetCount: number;
 
   macroMetrics: Record<'needs' | 'wants' | 'savings', MacroBucketMetric>;
   categoryMetrics: CategoryBudgetMetric[];
+  coachInsight: {
+    headline: string;
+    details: string;
+    type: 'success' | 'warning' | 'alert' | 'neutral';
+  };
 }
 
 export function getMonthDaysInfo(monthIso: string): {
@@ -175,10 +181,15 @@ export function calculateMonthBudgetSummary(
   });
 
   const totalBudgetRemainingPaise = Math.max(0, totalBudgetPaise - totalExpensePaise);
+  const isOverallOverbudget = totalBudgetPaise > 0 && totalExpensePaise > totalBudgetPaise;
 
-  // Safe daily spend for remaining days
+  // Safe daily spend for remaining days:
+  // If overall budget is exceeded, safe daily spend is 0 to halt overspending!
+  // If within budget, divide actual net unspent budget by days left in month.
   const safeDailySpendPaise =
-    daysRemaining > 0 ? Math.floor(discretionaryRemainingPaise / daysRemaining) : 0;
+    !isOverallOverbudget && totalBudgetRemainingPaise > 0 && daysRemaining > 0
+      ? Math.floor(totalBudgetRemainingPaise / daysRemaining)
+      : 0;
 
   // Macro 50/30/20 metrics
   const totalMacroSpend = bucketSpend.needs + bucketSpend.wants + bucketSpend.savings;
@@ -219,6 +230,46 @@ export function calculateMonthBudgetSummary(
     },
   };
 
+  // Generate actionable financial coach insight
+  let coachInsight: MonthBudgetSummary['coachInsight'];
+  if (totalExpensePaise === 0) {
+    coachInsight = {
+      headline: 'Fresh Month Ahead',
+      details: 'No expenses logged yet this month. Setting limits on Needs and Wants now prevents surprises later.',
+      type: 'neutral',
+    };
+  } else if (isOverallOverbudget) {
+    coachInsight = {
+      headline: 'Overall Monthly Cap Exceeded',
+      details: `Your outflow has crossed your overall budget. Pause non-essential lifestyle purchases (Wants) for the remaining ${daysRemaining} day(s).`,
+      type: 'alert',
+    };
+  } else if (macroMetrics.needs.percentOfTotalExpense > 65) {
+    coachInsight = {
+      headline: `High Fixed Essentials (${macroMetrics.needs.percentOfTotalExpense}%)`,
+      details: `Needs are taking up ${macroMetrics.needs.percentOfTotalExpense}% of outflow (target is 50%). Keep discretionary Wants lean to preserve emergency runway.`,
+      type: 'warning',
+    };
+  } else if (macroMetrics.wants.percentOfTotalExpense > 35) {
+    coachInsight = {
+      headline: `Lifestyle Spending Exceeds Benchmark (${macroMetrics.wants.percentOfTotalExpense}%)`,
+      details: `Wants (dining, shopping, outings) have crossed the 30% rule. Holding off on minor impulse purchases will get you back in range.`,
+      type: 'warning',
+    };
+  } else if (macroMetrics.savings.percentOfTotalExpense >= 20) {
+    coachInsight = {
+      headline: `Excellent Savings Allocation (${macroMetrics.savings.percentOfTotalExpense}%)`,
+      details: 'You are investing 20%+ of your capital into wealth creation. Outstanding discipline!',
+      type: 'success',
+    };
+  } else {
+    coachInsight = {
+      headline: 'Pacing on Track',
+      details: `You have a healthy ₹${(safeDailySpendPaise / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}/day safe allowance remaining across the next ${daysRemaining} day(s).`,
+      type: 'success',
+    };
+  }
+
   return {
     monthIso,
     monthLabel,
@@ -230,10 +281,12 @@ export function calculateMonthBudgetSummary(
     totalExpensePaise,
     totalBudgetPaise,
     totalBudgetRemainingPaise,
+    isOverallOverbudget,
     safeDailySpendPaise,
     overbudgetCount,
     macroMetrics,
     categoryMetrics,
+    coachInsight,
   };
 }
 

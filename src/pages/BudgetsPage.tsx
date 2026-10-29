@@ -321,41 +321,71 @@ export const BudgetsPage: React.FC = () => {
         </div>
 
         {/* Daily Safe-to-Spend Pacer */}
-        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
+        <div
+          className={`rounded-2xl border p-5 shadow-subtle flex flex-col justify-between ${
+            summary.isOverallOverbudget
+              ? 'bg-rose-50/30 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50'
+              : 'bg-white dark:bg-[#14161B] border-stone-200/85 dark:border-stone-800/90'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
               Daily Safe-to-Spend
             </span>
-            <span className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <Sparkles className="w-4 h-4" />
-            </span>
+            {summary.isOverallOverbudget ? (
+              <span className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <AlertTriangle className="w-4 h-4" />
+              </span>
+            ) : (
+              <span className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </span>
+            )}
           </div>
 
           <div className="mt-3">
-            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-white tabular-nums">
+            <p
+              className={`text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${
+                summary.isOverallOverbudget
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-stone-900 dark:text-white'
+              }`}
+            >
               {formatCurrency(summary.safeDailySpendPaise)}
               <span className="text-xs font-normal text-stone-400 ml-1">/ day</span>
             </p>
             <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-              {summary.daysRemaining > 0
+              {summary.isOverallOverbudget
+                ? `Budget blown by ${formatCurrency(summary.totalExpensePaise - summary.totalBudgetPaise)} • Pause spends`
+                : summary.daysRemaining > 0
                 ? `Safe pace across ${summary.daysRemaining} days left in month`
                 : 'Month concluded'}
             </p>
           </div>
         </div>
 
-        {/* Budget Health / Envelopes Safe */}
-        <div className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 p-5 shadow-subtle flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
+        {/* Envelope Health / 1-Click Drilldown */}
+        <button
+          type="button"
+          onClick={() => {
+            if (summary.overbudgetCount > 0) {
+              setActiveTab((prev) => (prev === 'overbudget' ? 'all' : 'overbudget'));
+            } else {
+              setActiveTab('all');
+            }
+          }}
+          className="text-left rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800/90 hover:border-stone-400 dark:hover:border-stone-600 p-5 shadow-subtle flex flex-col justify-between transition group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2 w-full">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
               Envelope Health
             </span>
             {summary.overbudgetCount > 0 ? (
-              <span className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <span className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <AlertCircle className="w-4 h-4" />
               </span>
             ) : (
-              <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <CheckCircle2 className="w-4 h-4" />
               </span>
             )}
@@ -371,11 +401,16 @@ export const BudgetsPage: React.FC = () => {
                 <span className="text-emerald-600 dark:text-emerald-400">All Envelopes Safe</span>
               )}
             </p>
-            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
-              {activeCats.length} active categories • {summary.categoryMetrics.filter((c) => c.budgetPaise > 0).length} budgeted
+            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 flex items-center justify-between">
+              <span>{summary.categoryMetrics.filter((c) => c.budgetPaise > 0).length} budgeted envelopes</span>
+              {summary.overbudgetCount > 0 && (
+                <span className="text-rose-600 dark:text-rose-400 font-semibold group-hover:underline">
+                  Filter →
+                </span>
+              )}
             </p>
           </div>
-        </div>
+        </button>
       </section>
 
       {/* 3. 50/30/20 Macro Allocation Interactive Visual Bar */}
@@ -394,23 +429,39 @@ export const BudgetsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Stacked Progress Bar */}
-        <div className="h-4 w-full bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex">
-          <div
-            className="h-full bg-emerald-500 transition-all duration-500"
-            style={{ width: `${summary.macroMetrics.needs.percentOfTotalExpense}%` }}
-            title={`Needs: ${summary.macroMetrics.needs.percentOfTotalExpense}% (Target 50%)`}
-          />
-          <div
-            className="h-full bg-purple-500 transition-all duration-500"
-            style={{ width: `${summary.macroMetrics.wants.percentOfTotalExpense}%` }}
-            title={`Wants: ${summary.macroMetrics.wants.percentOfTotalExpense}% (Target 30%)`}
-          />
-          <div
-            className="h-full bg-blue-500 transition-all duration-500"
-            style={{ width: `${summary.macroMetrics.savings.percentOfTotalExpense}%` }}
-            title={`Savings: ${summary.macroMetrics.savings.percentOfTotalExpense}% (Target 20%)`}
-          />
+        {/* Stacked Progress Bar with Target Guide Markers */}
+        <div className="space-y-1.5">
+          <div className="h-4 w-full bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden flex relative">
+            <div
+              className="h-full bg-emerald-500 transition-all duration-500"
+              style={{ width: `${summary.macroMetrics.needs.percentOfTotalExpense}%` }}
+              title={`Needs: ${summary.macroMetrics.needs.percentOfTotalExpense}% (Target 50%)`}
+            />
+            <div
+              className="h-full bg-purple-500 transition-all duration-500"
+              style={{ width: `${summary.macroMetrics.wants.percentOfTotalExpense}%` }}
+              title={`Wants: ${summary.macroMetrics.wants.percentOfTotalExpense}% (Target 30%)`}
+            />
+            <div
+              className="h-full bg-blue-500 transition-all duration-500"
+              style={{ width: `${summary.macroMetrics.savings.percentOfTotalExpense}%` }}
+              title={`Savings: ${summary.macroMetrics.savings.percentOfTotalExpense}% (Target 20%)`}
+            />
+          </div>
+
+          {/* Benchmark Target Indicator Labels */}
+          <div className="flex justify-between items-center text-[10px] text-stone-400 dark:text-stone-500 px-1 font-medium">
+            <span>0%</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+              ▲ 50% Needs Cap
+            </span>
+            <span className="text-purple-700 dark:text-purple-400 font-semibold">
+              ▲ 80% Needs + Wants
+            </span>
+            <span className="text-blue-700 dark:text-blue-400 font-semibold">
+              100% (+20% Savings Target)
+            </span>
+          </div>
         </div>
 
         {/* 3 Macro Cards (Needs, Wants, Savings) */}
@@ -422,7 +473,11 @@ export const BudgetsPage: React.FC = () => {
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 Needs (50%)
               </span>
-              <span className="text-xs font-bold text-stone-900 dark:text-white">
+              <span className={`text-xs font-bold ${
+                summary.macroMetrics.needs.percentOfTotalExpense > 55
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-stone-900 dark:text-white'
+              }`}>
                 {summary.macroMetrics.needs.percentOfTotalExpense}%
               </span>
             </div>
@@ -441,7 +496,11 @@ export const BudgetsPage: React.FC = () => {
                 <span className="w-2 h-2 rounded-full bg-purple-500" />
                 Wants (30%)
               </span>
-              <span className="text-xs font-bold text-stone-900 dark:text-white">
+              <span className={`text-xs font-bold ${
+                summary.macroMetrics.wants.percentOfTotalExpense > 35
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-stone-900 dark:text-white'
+              }`}>
                 {summary.macroMetrics.wants.percentOfTotalExpense}%
               </span>
             </div>
@@ -460,7 +519,11 @@ export const BudgetsPage: React.FC = () => {
                 <span className="w-2 h-2 rounded-full bg-blue-500" />
                 Savings / Wealth (20%)
               </span>
-              <span className="text-xs font-bold text-stone-900 dark:text-white">
+              <span className={`text-xs font-bold ${
+                summary.macroMetrics.savings.percentOfTotalExpense < 10 && summary.totalExpensePaise > 0
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-stone-900 dark:text-white'
+              }`}>
                 {summary.macroMetrics.savings.percentOfTotalExpense}%
               </span>
             </div>
@@ -469,6 +532,43 @@ export const BudgetsPage: React.FC = () => {
             </div>
             <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate">
               Investments, Reserves, Extra debt payoff
+            </p>
+          </div>
+        </div>
+
+        {/* Dynamic Financial Coach Verdict */}
+        <div
+          className={`p-3.5 sm:p-4 rounded-xl border flex items-start gap-3 transition-colors ${
+            summary.coachInsight.type === 'alert'
+              ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200'
+              : summary.coachInsight.type === 'warning'
+              ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200'
+              : 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200'
+          }`}
+        >
+          <div
+            className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+              summary.coachInsight.type === 'alert'
+                ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400'
+                : summary.coachInsight.type === 'warning'
+                ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400'
+                : 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
+            {summary.coachInsight.type === 'alert' ? (
+              <AlertCircle className="w-4 h-4" />
+            ) : summary.coachInsight.type === 'warning' ? (
+              <AlertTriangle className="w-4 h-4" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <h4 className="text-xs font-bold leading-tight">
+              {summary.coachInsight.headline}
+            </h4>
+            <p className="text-xs mt-1 leading-relaxed opacity-90">
+              {summary.coachInsight.details}
             </p>
           </div>
         </div>
