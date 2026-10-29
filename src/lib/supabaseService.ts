@@ -107,6 +107,8 @@ export function mapDbUser(row: any): UserProfile {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+import { getActiveGoogleClientId } from './googleDriveService';
+
 export function mapDbCategory(row: any): Category {
   return {
     id: row.id,
@@ -210,9 +212,7 @@ export async function seedDefaultCategories(userId: string): Promise<Category[]>
 }
 
 export async function supabaseBootstrap(token: string | null) {
-  const googleClientId =
-    import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-    '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com';
+  const googleClientId = getActiveGoogleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
   if (!token) {
     return {

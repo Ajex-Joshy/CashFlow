@@ -6,6 +6,22 @@
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const DEFAULT_BACKUP_FOLDER_NAME = 'CashFlow Backups';
 
+export const DEFAULT_GOOGLE_CLIENT_ID =
+  '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com';
+
+const LEGACY_CLIENT_ID = '211871184785-8fd9fodnivuap9vgj21j2ibpi72u0o2m.apps.googleusercontent.com';
+
+export function getActiveGoogleClientId(configuredId?: string | null): string {
+  if (configuredId && configuredId.trim() && configuredId.trim() !== LEGACY_CLIENT_ID) {
+    return configuredId.trim();
+  }
+  const envId = (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string) || '';
+  if (envId.trim() && envId.trim() !== LEGACY_CLIENT_ID) {
+    return envId.trim();
+  }
+  return DEFAULT_GOOGLE_CLIENT_ID;
+}
+
 export interface DriveBackupFile {
   id: string;
   name: string;
@@ -454,3 +470,4 @@ export async function downloadDriveBackup(accessToken: string, fileId: string): 
 
   return await res.json();
 }
+

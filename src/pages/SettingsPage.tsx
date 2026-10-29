@@ -29,6 +29,7 @@ import { ImportCSVModal } from '../components/modals/ImportCSVModal';
 import { RestoreBackupModal } from '../components/modals/RestoreBackupModal';
 import { DriveRestoreModal } from '../components/modals/DriveRestoreModal';
 import {
+  getActiveGoogleClientId,
   getStoredSyncState,
   getValidDriveAccessToken,
   GoogleDriveSyncState,
@@ -141,10 +142,7 @@ export const SettingsPage: React.FC = () => {
   const [isBackingUpDrive, setIsBackingUpDrive] = useState(false);
   const [driveRestoreOpen, setDriveRestoreOpen] = useState(false);
 
-  const effectiveGoogleClientId =
-    googleClientId ||
-    (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string) ||
-    '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com';
+  const effectiveGoogleClientId = getActiveGoogleClientId(googleClientId);
 
   const handleConnectDrive = async () => {
     setIsConnectingDrive(true);

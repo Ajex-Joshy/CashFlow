@@ -31,6 +31,7 @@ import {
   supabaseImportTransactions,
   supabaseRestoreBackup,
 } from '../lib/supabaseService';
+import { getActiveGoogleClientId } from '../lib/googleDriveService';
 import {
   Asset,
   Category,
@@ -222,9 +223,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [user, setUser] = useState<UserProfile | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [googleClientId, setGoogleClientId] = useState<string>(
-    (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string) ||
-      '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com'
+  const [googleClientId, setGoogleClientId] = useState<string>(() =>
+    getActiveGoogleClientId(import.meta.env?.VITE_GOOGLE_CLIENT_ID)
   );
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -298,7 +298,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (isSupabaseConfigured) {
         const data = await supabaseBootstrap(token);
         if (data.googleClientId) {
-          setGoogleClientId(data.googleClientId);
+          setGoogleClientId(getActiveGoogleClientId(data.googleClientId));
         }
         if (data.user && data.sessionToken) {
           localStorage.setItem(SESSION_STORAGE_KEY, data.sessionToken);
@@ -329,7 +329,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         // Fallback for static hosts (e.g. Vercel)
         if (isSupabaseConfigured) {
           const supData = await supabaseBootstrap(token);
-          if (supData.googleClientId) setGoogleClientId(supData.googleClientId);
+          if (supData.googleClientId) setGoogleClientId(getActiveGoogleClientId(supData.googleClientId));
           if (supData.user && supData.sessionToken) {
             localStorage.setItem(SESSION_STORAGE_KEY, supData.sessionToken);
             setUser(supData.user);
