@@ -53,6 +53,9 @@ export const DriveRestoreModal: React.FC<DriveRestoreModalProps> = ({
         const token = await getValidDriveAccessToken(clientId, user?.email);
         const list = await listDriveBackups(token);
         setFiles(list);
+        if (list.length > 0) {
+          setSelectedFile(list[0]);
+        }
       } catch (err: any) {
         setError(err?.message || 'Failed to list backups from Google Drive');
       } finally {

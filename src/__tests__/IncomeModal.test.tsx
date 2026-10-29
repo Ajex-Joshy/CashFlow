@@ -94,3 +94,4 @@ describe('IncomeModal Quick-Fill test', () => {
     expect(html).toContain('Freelance Payout');
   });
 });
+

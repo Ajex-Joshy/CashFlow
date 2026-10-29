@@ -33,6 +33,7 @@ import {
   getStoredSyncState,
   getValidDriveAccessToken,
   GoogleDriveSyncState,
+  listDriveBackups,
   requestGoogleDriveAccessToken,
   saveStoredSyncState,
   uploadBackupToDrive,
@@ -168,23 +169,42 @@ export const SettingsPage: React.FC = () => {
         });
         setDriveSyncState(nextState);
 
-        // Upload initial baseline backup
-        const backupPayload = {
-          exportedAt: new Date().toISOString(),
-          user,
-          categories,
-          transactions,
-          assets,
-          liabilities,
-        };
-        await uploadBackupToDrive(res.token, backupPayload, effectiveGoogleClientId);
-        setDriveSyncState(getStoredSyncState());
+        // Check if existing backups exist in Google Drive
+        let existingBackups: any[] = [];
+        try {
+          existingBackups = await listDriveBackups(res.token);
+        } catch {
+          existingBackups = [];
+        }
 
-        addToast({
-          type: 'success',
-          title: 'Google Drive Connected',
-          description: 'Created "CashFlow Backups" folder and saved initial backup.',
-        });
+        if (existingBackups.length > 0) {
+          addToast({
+            type: 'info',
+            title: 'Drive Connected • Existing Backups Found',
+            description: `Found ${existingBackups.length} backup file${
+              existingBackups.length === 1 ? '' : 's'
+            } in Google Drive. You can restore your data now.`,
+          });
+          setDriveRestoreOpen(true);
+        } else {
+          // No prior backups in Drive: upload initial baseline backup
+          const backupPayload = {
+            exportedAt: new Date().toISOString(),
+            user,
+            categories,
+            transactions,
+            assets,
+            liabilities,
+          };
+          await uploadBackupToDrive(res.token, backupPayload, effectiveGoogleClientId);
+          setDriveSyncState(getStoredSyncState());
+
+          addToast({
+            type: 'success',
+            title: 'Google Drive Connected',
+            description: 'Created "CashFlow Backups" folder and saved initial backup.',
+          });
+        }
       }
     } catch (err: any) {
       addToast({
