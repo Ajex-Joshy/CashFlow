@@ -1,5 +1,4 @@
 import { Category, Transaction } from '../types/finance';
-import { getCategoryBudgetBucket } from './constants';
 
 export interface CategoryBudgetMetric {
   category: Category;
@@ -8,18 +7,7 @@ export interface CategoryBudgetMetric {
   remainingPaise: number;
   percentUsed: number | null;
   status: 'comfortable' | 'caution' | 'critical' | 'overbudget' | 'no_budget';
-  bucket: 'needs' | 'wants' | 'savings';
   transactionCount: number;
-}
-
-export interface MacroBucketMetric {
-  id: 'needs' | 'wants' | 'savings';
-  label: string;
-  targetPercent: number;
-  actualSpentPaise: number;
-  budgetPaise: number;
-  percentOfTotalExpense: number;
-  percentOfIncome: number | null;
 }
 
 export interface MonthBudgetSummary {
@@ -38,8 +26,9 @@ export interface MonthBudgetSummary {
 
   safeDailySpendPaise: number;
   overbudgetCount: number;
+  budgetedCategoriesCount: number;
+  unbudgetedCategoriesCount: number;
 
-  macroMetrics: Record<'needs' | 'wants' | 'savings', MacroBucketMetric>;
   categoryMetrics: CategoryBudgetMetric[];
   coachInsight: {
     headline: string;
@@ -120,11 +109,9 @@ export function calculateMonthBudgetSummary(
   const activeExpenseCats = categories.filter((c) => c.type === 'expense' && !c.isArchived);
 
   let totalBudgetPaise = 0;
-  let discretionaryRemainingPaise = 0;
   let overbudgetCount = 0;
-
-  const bucketSpend = { needs: 0, wants: 0, savings: 0 };
-  const bucketBudget = { needs: 0, wants: 0, savings: 0 };
+  let budgetedCategoriesCount = 0;
+  let unbudgetedCategoriesCount = 0;
 
   const categoryMetrics: CategoryBudgetMetric[] = activeExpenseCats.map((cat) => {
     const budgetPaise = cat.monthlyBudgetPaise || 0;
@@ -133,21 +120,14 @@ export function calculateMonthBudgetSummary(
       count: 0,
     };
     const remainingPaise = budgetPaise - spentPaise;
-    const bucket = getCategoryBudgetBucket(cat);
-
-    bucketSpend[bucket] += spentPaise;
-    bucketBudget[bucket] += budgetPaise;
 
     let percentUsed: number | null = null;
     let status: CategoryBudgetMetric['status'] = 'no_budget';
 
     if (budgetPaise > 0) {
+      budgetedCategoriesCount += 1;
       totalBudgetPaise += budgetPaise;
       percentUsed = Math.round((spentPaise / budgetPaise) * 100);
-
-      if (remainingPaise > 0) {
-        discretionaryRemainingPaise += remainingPaise;
-      }
 
       if (spentPaise > budgetPaise) {
         status = 'overbudget';
@@ -159,6 +139,8 @@ export function calculateMonthBudgetSummary(
       } else {
         status = 'comfortable';
       }
+    } else {
+      unbudgetedCategoriesCount += 1;
     }
 
     return {
@@ -168,7 +150,6 @@ export function calculateMonthBudgetSummary(
       remainingPaise,
       percentUsed,
       status,
-      bucket,
       transactionCount: count,
     };
   });
@@ -191,81 +172,38 @@ export function calculateMonthBudgetSummary(
       ? Math.floor(totalBudgetRemainingPaise / daysRemaining)
       : 0;
 
-  // Macro 50/30/20 metrics
-  const totalMacroSpend = bucketSpend.needs + bucketSpend.wants + bucketSpend.savings;
-
-  const macroMetrics: Record<'needs' | 'wants' | 'savings', MacroBucketMetric> = {
-    needs: {
-      id: 'needs',
-      label: 'Needs (50%)',
-      targetPercent: 50,
-      actualSpentPaise: bucketSpend.needs,
-      budgetPaise: bucketBudget.needs,
-      percentOfTotalExpense:
-        totalMacroSpend > 0 ? Math.round((bucketSpend.needs / totalMacroSpend) * 100) : 0,
-      percentOfIncome:
-        totalIncomePaise > 0 ? Math.round((bucketSpend.needs / totalIncomePaise) * 100) : null,
-    },
-    wants: {
-      id: 'wants',
-      label: 'Wants (30%)',
-      targetPercent: 30,
-      actualSpentPaise: bucketSpend.wants,
-      budgetPaise: bucketBudget.wants,
-      percentOfTotalExpense:
-        totalMacroSpend > 0 ? Math.round((bucketSpend.wants / totalMacroSpend) * 100) : 0,
-      percentOfIncome:
-        totalIncomePaise > 0 ? Math.round((bucketSpend.wants / totalIncomePaise) * 100) : null,
-    },
-    savings: {
-      id: 'savings',
-      label: 'Savings (20%)',
-      targetPercent: 20,
-      actualSpentPaise: bucketSpend.savings,
-      budgetPaise: bucketBudget.savings,
-      percentOfTotalExpense:
-        totalMacroSpend > 0 ? Math.round((bucketSpend.savings / totalMacroSpend) * 100) : 0,
-      percentOfIncome:
-        totalIncomePaise > 0 ? Math.round((bucketSpend.savings / totalIncomePaise) * 100) : null,
-    },
-  };
-
-  // Generate actionable financial coach insight
+  // Actionable financial coach insight (Clean & envelope-focused)
   let coachInsight: MonthBudgetSummary['coachInsight'];
   if (totalExpensePaise === 0) {
     coachInsight = {
       headline: 'Fresh Month Ahead',
-      details: 'No expenses logged yet this month. Setting limits on Needs and Wants now prevents surprises later.',
+      details: 'No expenses logged yet this month. Setting limits on your categories keeps spending disciplined.',
       type: 'neutral',
     };
   } else if (isOverallOverbudget) {
+    const overAmountStr = Math.round((totalExpensePaise - totalBudgetPaise) / 100).toLocaleString('en-IN');
     coachInsight = {
-      headline: 'Overall Monthly Cap Exceeded',
-      details: `Your outflow has crossed your overall budget. Pause non-essential lifestyle purchases (Wants) for the remaining ${daysRemaining} day(s).`,
+      headline: 'Overall Monthly Budget Exceeded',
+      details: `Your outflow has crossed your overall budget limit by ₹${overAmountStr}. Pause discretionary purchases for the remaining ${daysRemaining} day(s).`,
       type: 'alert',
     };
-  } else if (macroMetrics.needs.percentOfTotalExpense > 65) {
+  } else if (overbudgetCount > 0) {
     coachInsight = {
-      headline: `High Fixed Essentials (${macroMetrics.needs.percentOfTotalExpense}%)`,
-      details: `Needs are taking up ${macroMetrics.needs.percentOfTotalExpense}% of outflow (target is 50%). Keep discretionary Wants lean to preserve emergency runway.`,
+      headline: `${overbudgetCount} Category Envelope${overbudgetCount === 1 ? '' : 's'} Overbudget`,
+      details: `${overbudgetCount === 1 ? 'One envelope has' : `${overbudgetCount} envelopes have`} breached monthly targets. Consider reallocating from unspent categories.`,
       type: 'warning',
     };
-  } else if (macroMetrics.wants.percentOfTotalExpense > 35) {
+  } else if (safeDailySpendPaise > 0 && daysRemaining > 0) {
+    const dailyStr = (safeDailySpendPaise / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 });
     coachInsight = {
-      headline: `Lifestyle Spending Exceeds Benchmark (${macroMetrics.wants.percentOfTotalExpense}%)`,
-      details: `Wants (dining, shopping, outings) have crossed the 30% rule. Holding off on minor impulse purchases will get you back in range.`,
-      type: 'warning',
-    };
-  } else if (macroMetrics.savings.percentOfTotalExpense >= 20) {
-    coachInsight = {
-      headline: `Excellent Savings Allocation (${macroMetrics.savings.percentOfTotalExpense}%)`,
-      details: 'You are investing 20%+ of your capital into wealth creation. Outstanding discipline!',
+      headline: 'Pacing on Track',
+      details: `You have a safe allowance of ₹${dailyStr}/day remaining across the next ${daysRemaining} day(s).`,
       type: 'success',
     };
   } else {
     coachInsight = {
-      headline: 'Pacing on Track',
-      details: `You have a healthy ₹${(safeDailySpendPaise / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}/day safe allowance remaining across the next ${daysRemaining} day(s).`,
+      headline: 'Month Concluded within Budget',
+      details: 'All expenses were kept within your monthly budget limits. Excellent work!',
       type: 'success',
     };
   }
@@ -284,9 +222,9 @@ export function calculateMonthBudgetSummary(
     isOverallOverbudget,
     safeDailySpendPaise,
     overbudgetCount,
-    macroMetrics,
+    budgetedCategoriesCount,
+    unbudgetedCategoriesCount,
     categoryMetrics,
     coachInsight,
   };
 }
-

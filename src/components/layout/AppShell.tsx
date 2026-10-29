@@ -64,12 +64,12 @@ const PAGE_TITLES: Record<NavPage, { title: string; shortTitle: string; subtitle
   budgets: {
     title: 'Budgets & Categories',
     shortTitle: 'Budgets',
-    subtitle: 'Monthly spending envelopes, 50/30/20 allocations, and category management',
+    subtitle: 'Monthly spending targets, category limits, and envelope health',
   },
   categories: {
     title: 'Budgets & Categories',
     shortTitle: 'Budgets',
-    subtitle: 'Monthly spending envelopes, 50/30/20 allocations, and category management',
+    subtitle: 'Monthly spending targets, category limits, and envelope health',
   },
   networth: {
     title: 'Net Worth & Balance Sheet',
