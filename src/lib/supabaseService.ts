@@ -212,7 +212,7 @@ export async function seedDefaultCategories(userId: string): Promise<Category[]>
 export async function supabaseBootstrap(token: string | null) {
   const googleClientId =
     import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-    '211871184785-8fd9fodnivuap9vgj21j2ibpi72u0o2m.apps.googleusercontent.com';
+    '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com';
 
   if (!token) {
     return {

@@ -223,7 +223,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [googleClientId, setGoogleClientId] = useState<string>(
-    (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string) || ''
+    (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string) ||
+      '143214400846-pp5e5hmfop5soc2rg461oohtrb34hpmb.apps.googleusercontent.com'
   );
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
