@@ -8,10 +8,13 @@ import { ExpensesPage } from './pages/ExpensesPage';
 import { IncomePage } from './pages/IncomePage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
+import { NetWorthPage } from './pages/NetWorthPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ExpenseModal } from './components/modals/ExpenseModal';
 import { IncomeModal } from './components/modals/IncomeModal';
+import { AssetModal } from './components/modals/AssetModal';
+import { LiabilityModal } from './components/modals/LiabilityModal';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
@@ -78,6 +81,7 @@ const MainWorkspace: React.FC = () => {
       {activePage === 'income' && <IncomePage />}
       {activePage === 'transactions' && <TransactionsPage />}
       {activePage === 'categories' && <CategoriesPage />}
+      {activePage === 'networth' && <NetWorthPage />}
       {activePage === 'reports' && <ReportsPage />}
       {activePage === 'settings' && <SettingsPage />}
 
@@ -87,6 +91,12 @@ const MainWorkspace: React.FC = () => {
       </ErrorBoundary>
       <ErrorBoundary>
         <IncomeModal />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <AssetModal />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <LiabilityModal />
       </ErrorBoundary>
       <ToastContainer />
     </AppShell>

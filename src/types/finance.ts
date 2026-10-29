@@ -201,3 +201,107 @@ export interface TimeSeriesPoint {
   cumulativeExpensePaise: number;
 }
 
+export type AssetCategory =
+  | 'bank_account'
+  | 'cash'
+  | 'emergency_fund'
+  | 'stocks_mutual_funds'
+  | 'provident_fund_epf_ppf'
+  | 'fixed_deposit'
+  | 'gold_precious_metals'
+  | 'real_estate'
+  | 'vehicle'
+  | 'crypto'
+  | 'other';
+
+export type LiabilityCategory =
+  | 'credit_card'
+  | 'bnpl'
+  | 'personal_loan'
+  | 'education_loan'
+  | 'vehicle_loan'
+  | 'home_loan'
+  | 'borrowed_from_peer'
+  | 'other';
+
+export interface Asset {
+  id: string;
+  userId: string;
+  name: string;
+  category: AssetCategory;
+  institutionOrPlatform?: string | null;
+  valuePaise: number;
+  isLiquid: boolean;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAssetInput {
+  name: string;
+  category: AssetCategory;
+  institutionOrPlatform?: string | null;
+  valuePaise: number;
+  isLiquid?: boolean;
+  notes?: string | null;
+}
+
+export interface UpdateAssetInput {
+  name?: string;
+  category?: AssetCategory;
+  institutionOrPlatform?: string | null;
+  valuePaise?: number;
+  isLiquid?: boolean;
+  notes?: string | null;
+}
+
+export interface Liability {
+  id: string;
+  userId: string;
+  name: string;
+  category: LiabilityCategory;
+  lenderOrInstitution?: string | null;
+  currentBalancePaise: number;
+  originalAmountPaise?: number | null;
+  interestRatePercent?: number | null;
+  monthlyEmiPaise?: number | null;
+  dueDateDay?: number | null;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateLiabilityInput {
+  name: string;
+  category: LiabilityCategory;
+  lenderOrInstitution?: string | null;
+  currentBalancePaise: number;
+  originalAmountPaise?: number | null;
+  interestRatePercent?: number | null;
+  monthlyEmiPaise?: number | null;
+  dueDateDay?: number | null;
+  notes?: string | null;
+}
+
+export interface UpdateLiabilityInput {
+  name?: string;
+  category?: LiabilityCategory;
+  lenderOrInstitution?: string | null;
+  currentBalancePaise?: number;
+  originalAmountPaise?: number | null;
+  interestRatePercent?: number | null;
+  monthlyEmiPaise?: number | null;
+  dueDateDay?: number | null;
+  notes?: string | null;
+}
+
+export interface NetWorthSummary {
+  totalAssetsPaise: number;
+  totalLiabilitiesPaise: number;
+  netWorthPaise: number;
+  liquidAssetsPaise: number;
+  liquidNetWorthPaise: number;
+  debtToAssetRatioPercent: number | null;
+  runwayMonths: number | null;
+}
+

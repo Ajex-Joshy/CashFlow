@@ -22,17 +22,29 @@ import {
   supabaseUpdateProfile,
   supabaseResetData,
   supabaseLogout,
+  supabaseCreateAsset,
+  supabaseUpdateAsset,
+  supabaseDeleteAsset,
+  supabaseCreateLiability,
+  supabaseUpdateLiability,
+  supabaseDeleteLiability,
 } from '../lib/supabaseService';
 import {
+  Asset,
   Category,
+  CreateAssetInput,
   CreateCategoryInput,
   CreateExpenseInput,
   CreateIncomeInput,
+  CreateLiabilityInput,
   DateRangeFilter,
   DateRangePreset,
+  Liability,
   Transaction,
   TransactionFilterState,
+  UpdateAssetInput,
   UpdateCategoryInput,
+  UpdateLiabilityInput,
   UpdateTransactionInput,
   UserProfile,
 } from '../types/finance';
@@ -46,7 +58,8 @@ export type NavPage =
   | 'transactions'
   | 'categories'
   | 'reports'
-  | 'settings';
+  | 'settings'
+  | 'networth';
 
 export interface ToastItem {
   id: string;
@@ -102,6 +115,25 @@ interface FinanceContextValue {
   openAddIncome: () => void;
   openEditIncome: (tx: Transaction) => void;
   closeIncomeModal: () => void;
+
+  assets: Asset[];
+  liabilities: Liability[];
+  createAsset: (input: CreateAssetInput) => Promise<{ ok: boolean; error?: string }>;
+  updateAsset: (id: string, input: UpdateAssetInput) => Promise<{ ok: boolean; error?: string }>;
+  deleteAsset: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  createLiability: (input: CreateLiabilityInput) => Promise<{ ok: boolean; error?: string }>;
+  updateLiability: (id: string, input: UpdateLiabilityInput) => Promise<{ ok: boolean; error?: string }>;
+  deleteLiability: (id: string) => Promise<{ ok: boolean; error?: string }>;
+
+  assetModal: { open: boolean; editingAsset: Asset | null };
+  openAddAsset: () => void;
+  openEditAsset: (asset: Asset) => void;
+  closeAssetModal: () => void;
+
+  liabilityModal: { open: boolean; editingLiability: Liability | null };
+  openAddLiability: () => void;
+  openEditLiability: (liability: Liability) => void;
+  closeLiabilityModal: () => void;
 
   toasts: ToastItem[];
   addToast: (toast: Omit<ToastItem, 'id'>) => void;
@@ -192,6 +224,16 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     open: false,
     editingTransaction: null,
   });
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [liabilities, setLiabilities] = useState<Liability[]>([]);
+  const [assetModal, setAssetModal] = useState<{ open: boolean; editingAsset: Asset | null }>({
+    open: false,
+    editingAsset: null,
+  });
+  const [liabilityModal, setLiabilityModal] = useState<{ open: boolean; editingLiability: Liability | null }>({
+    open: false,
+    editingLiability: null,
+  });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const addToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
@@ -242,11 +284,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           setUser(data.user);
           setCategories(data.categories || []);
           setTransactions(data.transactions || []);
+          setAssets(data.assets || []);
+          setLiabilities(data.liabilities || []);
         } else {
           localStorage.removeItem(SESSION_STORAGE_KEY);
           setUser(null);
           setCategories([]);
           setTransactions([]);
+          setAssets([]);
+          setLiabilities([]);
         }
         return;
       }
@@ -268,11 +314,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             setUser(supData.user);
             setCategories(supData.categories || []);
             setTransactions(supData.transactions || []);
+            setAssets(supData.assets || []);
+            setLiabilities(supData.liabilities || []);
           } else {
             localStorage.removeItem(SESSION_STORAGE_KEY);
             setUser(null);
             setCategories([]);
             setTransactions([]);
+            setAssets([]);
+            setLiabilities([]);
           }
           return;
         }
@@ -421,6 +471,257 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const closeIncomeModal = useCallback(() => {
     setIncomeModal({ open: false, editingTransaction: null });
   }, []);
+
+  const openAddAsset = useCallback(() => {
+    setAssetModal({ open: true, editingAsset: null });
+  }, []);
+
+  const openEditAsset = useCallback((asset: Asset) => {
+    setAssetModal({ open: true, editingAsset: asset });
+  }, []);
+
+  const closeAssetModal = useCallback(() => {
+    setAssetModal({ open: false, editingAsset: null });
+  }, []);
+
+  const openAddLiability = useCallback(() => {
+    setLiabilityModal({ open: true, editingLiability: null });
+  }, []);
+
+  const openEditLiability = useCallback((liability: Liability) => {
+    setLiabilityModal({ open: true, editingLiability: liability });
+  }, []);
+
+  const closeLiabilityModal = useCallback(() => {
+    setLiabilityModal({ open: false, editingLiability: null });
+  }, []);
+
+  const createAsset = useCallback(
+    async (input: CreateAssetInput) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseCreateAsset(user.id, input);
+        if (res.ok && res.asset) {
+          setAssets((prev) => [res.asset!, ...prev]);
+          addToast({
+            type: 'success',
+            title: 'Asset Added',
+            description: `${input.name} has been added to your balance sheet.`,
+          });
+          return { ok: true };
+        }
+        return { ok: false, error: res.error || 'Failed to save asset' };
+      }
+
+      try {
+        const res = await fetch('/api/assets', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, error: data.error || 'Failed to save asset' };
+        setAssets((prev) => [data.asset, ...prev]);
+        addToast({
+          type: 'success',
+          title: 'Asset Added',
+          description: `${input.name} has been added.`,
+        });
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Failed to save asset' };
+      }
+    },
+    [user, getHeaders, addToast]
+  );
+
+  const updateAsset = useCallback(
+    async (id: string, input: UpdateAssetInput) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseUpdateAsset(id, input);
+        if (res.ok && res.asset) {
+          setAssets((prev) => prev.map((a) => (a.id === id ? res.asset! : a)));
+          addToast({
+            type: 'success',
+            title: 'Asset Updated',
+            description: 'Asset valuation saved successfully.',
+          });
+          return { ok: true };
+        }
+        return { ok: false, error: res.error || 'Failed to update asset' };
+      }
+
+      try {
+        const res = await fetch(`/api/assets/${id}`, {
+          method: 'PUT',
+          headers: getHeaders(),
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, error: data.error || 'Failed to update asset' };
+        setAssets((prev) => prev.map((a) => (a.id === id ? data.asset : a)));
+        addToast({
+          type: 'success',
+          title: 'Asset Updated',
+          description: 'Asset valuation saved successfully.',
+        });
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Failed to update asset' };
+      }
+    },
+    [getHeaders, addToast]
+  );
+
+  const deleteAsset = useCallback(
+    async (id: string) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseDeleteAsset(id);
+        if (res.ok) {
+          setAssets((prev) => prev.filter((a) => a.id !== id));
+          addToast({
+            type: 'info',
+            title: 'Asset Removed',
+            description: 'Asset removed from your balance sheet.',
+          });
+          return { ok: true };
+        }
+        return { ok: false, error: res.error || 'Failed to delete asset' };
+      }
+
+      try {
+        const res = await fetch(`/api/assets/${id}`, {
+          method: 'DELETE',
+          headers: getHeaders(),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          return { ok: false, error: data.error || 'Failed to delete asset' };
+        }
+        setAssets((prev) => prev.filter((a) => a.id !== id));
+        addToast({
+          type: 'info',
+          title: 'Asset Removed',
+        });
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Failed to delete asset' };
+      }
+    },
+    [getHeaders, addToast]
+  );
+
+  const createLiability = useCallback(
+    async (input: CreateLiabilityInput) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseCreateLiability(user.id, input);
+        if (res.ok && res.liability) {
+          setLiabilities((prev) => [res.liability!, ...prev]);
+          addToast({
+            type: 'success',
+            title: 'Liability Added',
+            description: `${input.name} has been recorded in your liabilities.`,
+          });
+          return { ok: true };
+        }
+        return { ok: false, error: res.error || 'Failed to save liability' };
+      }
+
+      try {
+        const res = await fetch('/api/liabilities', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, error: data.error || 'Failed to save liability' };
+        setLiabilities((prev) => [data.liability, ...prev]);
+        addToast({
+          type: 'success',
+          title: 'Liability Added',
+          description: `${input.name} has been recorded.`,
+        });
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Failed to save liability' };
+      }
+    },
+    [user, getHeaders, addToast]
+  );
+
+  const updateLiability = useCallback(
+    async (id: string, input: UpdateLiabilityInput) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseUpdateLiability(id, input);
+        if (res.ok && res.liability) {
+          setLiabilities((prev) => prev.map((l) => (l.id === id ? res.liability! : l)));
+          addToast({
+            type: 'success',
+            title: 'Liability Updated',
+            description: 'Changes saved successfully.',
+          });
+          return { ok: true };
+        }
+        return { ok: false, error: res.error || 'Failed to update liability' };
+      }
+
+      try {
+        const res = await fetch(`/api/liabilities/${id}`, {
+          method: 'PUT',
+          headers: getHeaders(),
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok) return { ok: false, error: data.error || 'Failed to update liability' };
+        setLiabilities((prev) => prev.map((l) => (l.id === id ? data.liability : l)));
+        addToast({
+          type: 'success',
+          title: 'Liability Updated',
+        });
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Failed to update liability' };
+      }
+    },
+    [getHeaders, addToast]
+  );
+
+  const deleteLiability = useCallback(
+    async (id: string) => {
+      if (isSupabaseConfigured) {
+        const res = await supabaseDeleteLiability(id);
+        if (res.ok) {
+          setLiabilities((prev) => prev.filter((l) => l.id !== id));
+          addToast({
+            type: 'info',
+            title: 'Liability Removed',
+            description: 'Liability removed from your balance sheet.',
+          });
+          return { ok: true };
+        }
+        return { ok: false, error: res.error || 'Failed to delete liability' };
+      }
+
+      try {
+        const res = await fetch(`/api/liabilities/${id}`, {
+          method: 'DELETE',
+          headers: getHeaders(),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          return { ok: false, error: data.error || 'Failed to delete liability' };
+        }
+        setLiabilities((prev) => prev.filter((l) => l.id !== id));
+        addToast({
+          type: 'info',
+          title: 'Liability Removed',
+        });
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || 'Failed to delete liability' };
+      }
+    },
+    [getHeaders, addToast]
+  );
 
   const createExpense = useCallback(
     async (input: CreateExpenseInput) => {
@@ -938,6 +1239,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setUser(null);
     setCategories([]);
     setTransactions([]);
+    setAssets([]);
+    setLiabilities([]);
     addToast({
       type: 'info',
       title: 'Signed out',
@@ -973,6 +1276,22 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         openAddIncome,
         openEditIncome,
         closeIncomeModal,
+        assets,
+        liabilities,
+        createAsset,
+        updateAsset,
+        deleteAsset,
+        createLiability,
+        updateLiability,
+        deleteLiability,
+        assetModal,
+        openAddAsset,
+        openEditAsset,
+        closeAssetModal,
+        liabilityModal,
+        openAddLiability,
+        openEditLiability,
+        closeLiabilityModal,
         toasts,
         addToast,
         dismissToast,

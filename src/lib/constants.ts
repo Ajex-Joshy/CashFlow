@@ -1,4 +1,4 @@
-import type { MealSlot } from '../types/finance';
+import type { AssetCategory, LiabilityCategory, MealSlot } from '../types/finance';
 
 export interface DefaultCategorySeed {
   name: string;
@@ -216,5 +216,47 @@ export const QUICK_EXPENSE_SUGGESTIONS: {
   { title: 'Groceries', categorySlug: 'groceries' },
   { title: 'Room Rent', categorySlug: 'rent' },
   { title: 'Electricity Bill', categorySlug: 'bills-utilities' },
+];
+
+export interface AssetCategoryMeta {
+  id: AssetCategory;
+  label: string;
+  sublabel: string;
+  color: string;
+  icon: string;
+  defaultLiquid: boolean;
+}
+
+export const ASSET_CATEGORIES: AssetCategoryMeta[] = [
+  { id: 'bank_account', label: 'Savings Bank Account', sublabel: 'SBI, HDFC, ICICI, etc.', color: '#0284C7', icon: 'Landmark', defaultLiquid: true },
+  { id: 'cash', label: 'Cash in Hand', sublabel: 'Physical cash & wallet', color: '#10B981', icon: 'Banknote', defaultLiquid: true },
+  { id: 'emergency_fund', label: 'Emergency Fund', sublabel: 'Liquid safety reserve', color: '#059669', icon: 'ShieldCheck', defaultLiquid: true },
+  { id: 'stocks_mutual_funds', label: 'Stocks & Mutual Funds', sublabel: 'Zerodha, Groww, Demat', color: '#7C3AED', icon: 'TrendingUp', defaultLiquid: true },
+  { id: 'fixed_deposit', label: 'Fixed & Recurring Deposits', sublabel: 'FD / RD in banks', color: '#D97706', icon: 'PiggyBank', defaultLiquid: false },
+  { id: 'provident_fund_epf_ppf', label: 'EPF / PPF / NPS', sublabel: 'Retirement & provident fund', color: '#4F46E5', icon: 'Lock', defaultLiquid: false },
+  { id: 'gold_precious_metals', label: 'Gold & SGBs', sublabel: 'Sovereign gold & jewellery', color: '#EAB308', icon: 'Gem', defaultLiquid: false },
+  { id: 'real_estate', label: 'Real Estate & Property', sublabel: 'Plot, flat, or building', color: '#0891B2', icon: 'Building2', defaultLiquid: false },
+  { id: 'vehicle', label: 'Vehicle', sublabel: 'Car, bike, or scooter', color: '#2563EB', icon: 'Car', defaultLiquid: false },
+  { id: 'crypto', label: 'Cryptocurrency', sublabel: 'Tokens & digital assets', color: '#F97316', icon: 'Coins', defaultLiquid: true },
+  { id: 'other', label: 'Other Asset', sublabel: 'Collectibles, loans receivable', color: '#64748B', icon: 'Layers', defaultLiquid: false },
+];
+
+export interface LiabilityCategoryMeta {
+  id: LiabilityCategory;
+  label: string;
+  sublabel: string;
+  color: string;
+  icon: string;
+}
+
+export const LIABILITY_CATEGORIES: LiabilityCategoryMeta[] = [
+  { id: 'credit_card', label: 'Credit Card Outstanding', sublabel: 'Monthly card statement balance', color: '#E11D48', icon: 'CreditCard' },
+  { id: 'bnpl', label: 'BNPL / Pay Later', sublabel: 'Amazon Pay Later, LazyPay', color: '#DB2777', icon: 'ShoppingBag' },
+  { id: 'personal_loan', label: 'Personal Loan', sublabel: 'Bank unsecured personal loan', color: '#EA580C', icon: 'Receipt' },
+  { id: 'education_loan', label: 'Education Loan', sublabel: 'College / degree financing', color: '#2563EB', icon: 'GraduationCap' },
+  { id: 'vehicle_loan', label: 'Vehicle Loan', sublabel: 'Car / two-wheeler EMI', color: '#0891B2', icon: 'Car' },
+  { id: 'home_loan', label: 'Home Loan / Mortgage', sublabel: 'Housing loan with bank', color: '#4F46E5', icon: 'Home' },
+  { id: 'borrowed_from_peer', label: 'Borrowed from Family / Friends', sublabel: 'Zero or informal interest', color: '#D97706', icon: 'UserCheck' },
+  { id: 'other', label: 'Other Debt', sublabel: 'Pending dues, vendor payables', color: '#64748B', icon: 'Layers' },
 ];
 

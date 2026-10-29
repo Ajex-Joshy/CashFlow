@@ -1,12 +1,18 @@
 import { supabase } from './supabase';
 import type {
+  Asset,
   Category,
+  CreateAssetInput,
   CreateCategoryInput,
   CreateExpenseInput,
   CreateIncomeInput,
+  CreateLiabilityInput,
+  Liability,
   QuickExpenseSuggestion,
   Transaction,
+  UpdateAssetInput,
   UpdateCategoryInput,
+  UpdateLiabilityInput,
   UpdateTransactionInput,
   UserProfile,
 } from '../types/finance';
@@ -142,6 +148,39 @@ export function mapDbTransaction(row: any, categories: Category[]): Transaction 
   };
 }
 
+export function mapDbAsset(row: any): Asset {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    category: row.category,
+    institutionOrPlatform: row.institution_or_platform || null,
+    valuePaise: Number(row.value_paise || 0),
+    isLiquid: Boolean(row.is_liquid),
+    notes: row.notes || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapDbLiability(row: any): Liability {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    category: row.category,
+    lenderOrInstitution: row.lender_or_institution || null,
+    currentBalancePaise: Number(row.current_balance_paise || 0),
+    originalAmountPaise: row.original_amount_paise !== null && row.original_amount_paise !== undefined ? Number(row.original_amount_paise) : null,
+    interestRatePercent: row.interest_rate_percent !== null && row.interest_rate_percent !== undefined ? Number(row.interest_rate_percent) : null,
+    monthlyEmiPaise: row.monthly_emi_paise !== null && row.monthly_emi_paise !== undefined ? Number(row.monthly_emi_paise) : null,
+    dueDateDay: row.due_date_day !== null && row.due_date_day !== undefined ? Number(row.due_date_day) : null,
+    notes: row.notes || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export async function seedDefaultCategories(userId: string): Promise<Category[]> {
   const seeds = DEFAULT_EXPENSE_CATEGORIES.map((cat) => ({
     user_id: userId,
@@ -202,6 +241,8 @@ export async function supabaseBootstrap(token: string | null) {
       sessionToken: null,
       categories: [],
       transactions: [],
+      assets: [],
+      liabilities: [],
       googleClientId,
     };
   }
@@ -221,6 +262,8 @@ export async function supabaseBootstrap(token: string | null) {
       sessionToken: null,
       categories: [],
       transactions: [],
+      assets: [],
+      liabilities: [],
       googleClientId,
     };
   }
@@ -249,11 +292,39 @@ export async function supabaseBootstrap(token: string | null) {
     mapDbTransaction(row, categories)
   );
 
+  // Fetch assets
+  let assets: Asset[] = [];
+  try {
+    const { data: assetRows } = await supabase
+      .from('assets')
+      .select('*')
+      .eq('user_id', userId)
+      .order('value_paise', { ascending: false });
+    assets = (assetRows || []).map(mapDbAsset);
+  } catch {
+    assets = [];
+  }
+
+  // Fetch liabilities
+  let liabilities: Liability[] = [];
+  try {
+    const { data: liabilityRows } = await supabase
+      .from('liabilities')
+      .select('*')
+      .eq('user_id', userId)
+      .order('current_balance_paise', { ascending: false });
+    liabilities = (liabilityRows || []).map(mapDbLiability);
+  } catch {
+    liabilities = [];
+  }
+
   return {
     user: mapDbUser(userData),
     sessionToken: token,
     categories,
     transactions,
+    assets,
+    liabilities,
     googleClientId,
   };
 }
@@ -693,4 +764,184 @@ export async function supabaseResetData(userId: string) {
 
 export async function supabaseLogout(token: string) {
   await supabase.from('sessions').delete().eq('token', token);
+}
+
+// -------------------------------------------------------------
+// Assets & Liabilities CRUD (Direct Supabase)
+// -------------------------------------------------------------
+
+export async function supabaseGetAssets(userId: string): Promise<Asset[]> {
+  try {
+    const { data, error } = await supabase
+      .from('assets')
+      .select('*')
+      .eq('user_id', userId)
+      .order('value_paise', { ascending: false });
+    if (error || !data) return [];
+    return data.map(mapDbAsset);
+  } catch {
+    return [];
+  }
+}
+
+export async function supabaseCreateAsset(
+  userId: string,
+  input: CreateAssetInput
+): Promise<{ ok: boolean; asset?: Asset; error?: string }> {
+  try {
+    const { data, error } = await supabase
+      .from('assets')
+      .insert({
+        user_id: userId,
+        name: input.name.trim(),
+        category: input.category,
+        institution_or_platform: input.institutionOrPlatform?.trim() || null,
+        value_paise: input.valuePaise,
+        is_liquid: input.isLiquid !== undefined ? input.isLiquid : true,
+        notes: input.notes?.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not save asset' };
+    }
+    return { ok: true, asset: mapDbAsset(data) };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to save asset' };
+  }
+}
+
+export async function supabaseUpdateAsset(
+  id: string,
+  input: UpdateAssetInput
+): Promise<{ ok: boolean; asset?: Asset; error?: string }> {
+  try {
+    const updates: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (input.name !== undefined) updates.name = input.name.trim();
+    if (input.category !== undefined) updates.category = input.category;
+    if (input.institutionOrPlatform !== undefined) updates.institution_or_platform = input.institutionOrPlatform?.trim() || null;
+    if (input.valuePaise !== undefined) updates.value_paise = input.valuePaise;
+    if (input.isLiquid !== undefined) updates.is_liquid = input.isLiquid;
+    if (input.notes !== undefined) updates.notes = input.notes?.trim() || null;
+
+    const { data, error } = await supabase
+      .from('assets')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not update asset' };
+    }
+    return { ok: true, asset: mapDbAsset(data) };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to update asset' };
+  }
+}
+
+export async function supabaseDeleteAsset(id: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await supabase.from('assets').delete().eq('id', id);
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to delete asset' };
+  }
+}
+
+export async function supabaseGetLiabilities(userId: string): Promise<Liability[]> {
+  try {
+    const { data, error } = await supabase
+      .from('liabilities')
+      .select('*')
+      .eq('user_id', userId)
+      .order('current_balance_paise', { ascending: false });
+    if (error || !data) return [];
+    return data.map(mapDbLiability);
+  } catch {
+    return [];
+  }
+}
+
+export async function supabaseCreateLiability(
+  userId: string,
+  input: CreateLiabilityInput
+): Promise<{ ok: boolean; liability?: Liability; error?: string }> {
+  try {
+    const { data, error } = await supabase
+      .from('liabilities')
+      .insert({
+        user_id: userId,
+        name: input.name.trim(),
+        category: input.category,
+        lender_or_institution: input.lenderOrInstitution?.trim() || null,
+        current_balance_paise: input.currentBalancePaise,
+        original_amount_paise: input.originalAmountPaise ?? null,
+        interest_rate_percent: input.interestRatePercent ?? null,
+        monthly_emi_paise: input.monthlyEmiPaise ?? null,
+        due_date_day: input.dueDateDay ?? null,
+        notes: input.notes?.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not save liability' };
+    }
+    return { ok: true, liability: mapDbLiability(data) };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to save liability' };
+  }
+}
+
+export async function supabaseUpdateLiability(
+  id: string,
+  input: UpdateLiabilityInput
+): Promise<{ ok: boolean; liability?: Liability; error?: string }> {
+  try {
+    const updates: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (input.name !== undefined) updates.name = input.name.trim();
+    if (input.category !== undefined) updates.category = input.category;
+    if (input.lenderOrInstitution !== undefined) updates.lender_or_institution = input.lenderOrInstitution?.trim() || null;
+    if (input.currentBalancePaise !== undefined) updates.current_balance_paise = input.currentBalancePaise;
+    if (input.originalAmountPaise !== undefined) updates.original_amount_paise = input.originalAmountPaise;
+    if (input.interestRatePercent !== undefined) updates.interest_rate_percent = input.interestRatePercent;
+    if (input.monthlyEmiPaise !== undefined) updates.monthly_emi_paise = input.monthlyEmiPaise;
+    if (input.dueDateDay !== undefined) updates.due_date_day = input.dueDateDay;
+    if (input.notes !== undefined) updates.notes = input.notes?.trim() || null;
+
+    const { data, error } = await supabase
+      .from('liabilities')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not update liability' };
+    }
+    return { ok: true, liability: mapDbLiability(data) };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to update liability' };
+  }
+}
+
+export async function supabaseDeleteLiability(id: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await supabase.from('liabilities').delete().eq('id', id);
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to delete liability' };
+  }
 }

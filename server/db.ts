@@ -135,6 +135,37 @@ export function initializeSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, transaction_date DESC, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_transactions_user_type_date ON transactions(user_id, type, transaction_date DESC);
     CREATE INDEX IF NOT EXISTS idx_transactions_user_category ON transactions(user_id, category_id);
+
+    CREATE TABLE IF NOT EXISTS assets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+      category TEXT NOT NULL,
+      institution_or_platform TEXT,
+      value_paise INTEGER NOT NULL CHECK (value_paise >= 0),
+      is_liquid INTEGER NOT NULL DEFAULT 1,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_assets_user ON assets(user_id, category);
+
+    CREATE TABLE IF NOT EXISTS liabilities (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+      category TEXT NOT NULL,
+      lender_or_institution TEXT,
+      current_balance_paise INTEGER NOT NULL CHECK (current_balance_paise >= 0),
+      original_amount_paise INTEGER,
+      interest_rate_percent REAL,
+      monthly_emi_paise INTEGER,
+      due_date_day INTEGER,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_liabilities_user ON liabilities(user_id, category);
   `);
 
   // Safe schema migration for existing DB files

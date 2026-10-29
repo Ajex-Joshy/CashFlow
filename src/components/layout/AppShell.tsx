@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   FolderKanban,
+  Landmark,
   LayoutDashboard,
   ListOrdered,
   LogOut,
@@ -33,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'income', label: 'Income', shortLabel: 'Income', icon: ArrowDownLeft },
   { id: 'transactions', label: 'Transactions', shortLabel: 'Ledger', icon: ListOrdered },
   { id: 'categories', label: 'Categories', shortLabel: 'Categories', icon: FolderKanban },
+  { id: 'networth', label: 'Net Worth', shortLabel: 'Net Worth', icon: Landmark },
   { id: 'reports', label: 'Reports & Analytics', shortLabel: 'Reports', icon: BarChart3 },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
@@ -62,6 +64,11 @@ const PAGE_TITLES: Record<NavPage, { title: string; shortTitle: string; subtitle
     title: 'Custom Categories',
     shortTitle: 'Categories',
     subtitle: 'Manage icons, colors, monthly targets, and safe category reassignment',
+  },
+  networth: {
+    title: 'Net Worth & Balance Sheet',
+    shortTitle: 'Net Worth',
+    subtitle: 'Track your assets, liabilities, debt ratios, and financial runway',
   },
   reports: {
     title: 'Reports & Analytics',

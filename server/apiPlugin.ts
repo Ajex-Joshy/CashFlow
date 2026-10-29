@@ -23,7 +23,7 @@ import {
   PAYMENT_METHODS,
   QUICK_EXPENSE_SUGGESTIONS,
 } from '../src/lib/constants';
-import type { MealSlot, QuickExpenseSuggestion } from '../src/types/finance';
+import type { Asset, Liability, MealSlot, QuickExpenseSuggestion } from '../src/types/finance';
 
 interface DbUserRow {
   id: string;
@@ -282,6 +282,61 @@ function getTransactionsForUser(db: DatabaseSync, userId: string) {
   }));
 }
 
+function getAssetsForUser(db: DatabaseSync, userId: string): Asset[] {
+  const rows = db
+    .prepare('SELECT * FROM assets WHERE user_id = ? ORDER BY value_paise DESC, created_at DESC')
+    .all(userId) as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    userId: String(r.user_id),
+    name: String(r.name),
+    category: String(r.category) as any,
+    institutionOrPlatform: r.institution_or_platform ? String(r.institution_or_platform) : null,
+    valuePaise: Number(r.value_paise || 0),
+    isLiquid: Boolean(r.is_liquid),
+    notes: r.notes ? String(r.notes) : null,
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+function getLiabilitiesForUser(db: DatabaseSync, userId: string): Liability[] {
+  const rows = db
+    .prepare(
+      'SELECT * FROM liabilities WHERE user_id = ? ORDER BY current_balance_paise DESC, created_at DESC'
+    )
+    .all(userId) as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    userId: String(r.user_id),
+    name: String(r.name),
+    category: String(r.category) as any,
+    lenderOrInstitution: r.lender_or_institution ? String(r.lender_or_institution) : null,
+    currentBalancePaise: Number(r.current_balance_paise || 0),
+    originalAmountPaise:
+      r.original_amount_paise !== null && r.original_amount_paise !== undefined
+        ? Number(r.original_amount_paise)
+        : null,
+    interestRatePercent:
+      r.interest_rate_percent !== null && r.interest_rate_percent !== undefined
+        ? Number(r.interest_rate_percent)
+        : null,
+    monthlyEmiPaise:
+      r.monthly_emi_paise !== null && r.monthly_emi_paise !== undefined
+        ? Number(r.monthly_emi_paise)
+        : null,
+    dueDateDay:
+      r.due_date_day !== null && r.due_date_day !== undefined
+        ? Number(r.due_date_day)
+        : null,
+    notes: r.notes ? String(r.notes) : null,
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -368,6 +423,8 @@ export async function handleApiRequest(
           sessionToken: null,
           categories: [],
           transactions: [],
+          assets: [],
+          liabilities: [],
           googleClientId,
         });
         return true;
@@ -376,12 +433,16 @@ export async function handleApiRequest(
       const { user, token } = resolved;
       const categories = getCategoriesForUser(db, user.id);
       const transactions = getTransactionsForUser(db, user.id);
+      const assets = getAssetsForUser(db, user.id);
+      const liabilities = getLiabilitiesForUser(db, user.id);
 
       sendJson(res, 200, {
         user: mapUserRow(user),
         sessionToken: token,
         categories,
         transactions,
+        assets,
+        liabilities,
         googleClientId,
       });
       return true;
@@ -1414,6 +1475,293 @@ export async function handleApiRequest(
         sendJson(res, 200, {
           categories: getCategoriesForUser(db, user.id),
           transactions: getTransactionsForUser(db, user.id),
+        });
+        return true;
+      }
+    }
+
+    // 16. POST /api/assets
+    if (pathname === '/api/assets' && method === 'POST') {
+      const resolved = resolveAuthenticatedUser(db, req);
+      if (!resolved) {
+        sendJson(res, 401, { error: 'Authentication required' });
+        return true;
+      }
+      const { user } = resolved;
+      const body = await readJsonBody(req);
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const category = typeof body.category === 'string' ? body.category.trim() : 'other';
+      const institutionOrPlatform = typeof body.institutionOrPlatform === 'string' ? body.institutionOrPlatform.trim() : null;
+      const valuePaise = Number(body.valuePaise);
+      const isLiquid = body.isLiquid === undefined ? 1 : body.isLiquid ? 1 : 0;
+      const notes = typeof body.notes === 'string' ? body.notes.trim() : null;
+
+      if (!name || name.length > 120) {
+        sendJson(res, 400, { error: 'Asset name is required (max 120 characters)' });
+        return true;
+      }
+      if (isNaN(valuePaise) || valuePaise < 0) {
+        sendJson(res, 400, { error: 'Valid non-negative value is required' });
+        return true;
+      }
+
+      const id = randomUUID();
+      const now = new Date().toISOString();
+      db.prepare(`
+        INSERT INTO assets (id, user_id, name, category, institution_or_platform, value_paise, is_liquid, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, user.id, name, category, institutionOrPlatform, valuePaise, isLiquid, notes, now, now);
+
+      const created = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Record<string, unknown>;
+      sendJson(res, 201, {
+        asset: {
+          id: String(created.id),
+          userId: String(created.user_id),
+          name: String(created.name),
+          category: String(created.category) as any,
+          institutionOrPlatform: created.institution_or_platform ? String(created.institution_or_platform) : null,
+          valuePaise: Number(created.value_paise || 0),
+          isLiquid: Boolean(created.is_liquid),
+          notes: created.notes ? String(created.notes) : null,
+          createdAt: String(created.created_at),
+          updatedAt: String(created.updated_at),
+        },
+      });
+      return true;
+    }
+
+    // 17. PUT /api/assets/:id & DELETE /api/assets/:id
+    if (pathname.startsWith('/api/assets/') && pathname.split('/').length === 4) {
+      const resolved = resolveAuthenticatedUser(db, req);
+      if (!resolved) {
+        sendJson(res, 401, { error: 'Authentication required' });
+        return true;
+      }
+      const { user } = resolved;
+      const assetId = pathname.split('/')[3];
+
+      const existing = db.prepare('SELECT * FROM assets WHERE id = ? AND user_id = ?').get(assetId, user.id) as Record<string, unknown> | undefined;
+      if (!existing) {
+        sendJson(res, 404, { error: 'Asset not found' });
+        return true;
+      }
+
+      if (method === 'DELETE') {
+        db.prepare('DELETE FROM assets WHERE id = ? AND user_id = ?').run(assetId, user.id);
+        sendJson(res, 200, { ok: true });
+        return true;
+      }
+
+      if (method === 'PUT') {
+        const body = await readJsonBody(req);
+        const name = typeof body.name === 'string' ? body.name.trim() : String(existing.name);
+        const category = typeof body.category === 'string' ? body.category.trim() : String(existing.category);
+        const institutionOrPlatform: string | null =
+          body.institutionOrPlatform !== undefined
+            ? typeof body.institutionOrPlatform === 'string'
+              ? body.institutionOrPlatform.trim()
+              : null
+            : existing.institution_or_platform
+            ? String(existing.institution_or_platform)
+            : null;
+        const valuePaise =
+          body.valuePaise !== undefined ? Number(body.valuePaise) : Number(existing.value_paise);
+        const isLiquid =
+          body.isLiquid !== undefined ? (body.isLiquid ? 1 : 0) : Number(existing.is_liquid);
+        const notes: string | null =
+          body.notes !== undefined
+            ? typeof body.notes === 'string'
+              ? body.notes.trim()
+              : null
+            : existing.notes
+            ? String(existing.notes)
+            : null;
+        const now = new Date().toISOString();
+
+        db.prepare(`
+          UPDATE assets
+          SET name = ?, category = ?, institution_or_platform = ?, value_paise = ?, is_liquid = ?, notes = ?, updated_at = ?
+          WHERE id = ? AND user_id = ?
+        `).run(name, category, institutionOrPlatform, valuePaise, isLiquid, notes, now, assetId, user.id);
+
+        const updated = db.prepare('SELECT * FROM assets WHERE id = ?').get(assetId) as Record<string, unknown>;
+        sendJson(res, 200, {
+          asset: {
+            id: String(updated.id),
+            userId: String(updated.user_id),
+            name: String(updated.name),
+            category: String(updated.category) as any,
+            institutionOrPlatform: updated.institution_or_platform ? String(updated.institution_or_platform) : null,
+            valuePaise: Number(updated.value_paise || 0),
+            isLiquid: Boolean(updated.is_liquid),
+            notes: updated.notes ? String(updated.notes) : null,
+            createdAt: String(updated.created_at),
+            updatedAt: String(updated.updated_at),
+          },
+        });
+        return true;
+      }
+    }
+
+    // 18. POST /api/liabilities
+    if (pathname === '/api/liabilities' && method === 'POST') {
+      const resolved = resolveAuthenticatedUser(db, req);
+      if (!resolved) {
+        sendJson(res, 401, { error: 'Authentication required' });
+        return true;
+      }
+      const { user } = resolved;
+      const body = await readJsonBody(req);
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const category = typeof body.category === 'string' ? body.category.trim() : 'other';
+      const lenderOrInstitution = typeof body.lenderOrInstitution === 'string' ? body.lenderOrInstitution.trim() : null;
+      const currentBalancePaise = Number(body.currentBalancePaise);
+      const originalAmountPaise = body.originalAmountPaise !== undefined && body.originalAmountPaise !== null ? Number(body.originalAmountPaise) : null;
+      const interestRatePercent = body.interestRatePercent !== undefined && body.interestRatePercent !== null ? Number(body.interestRatePercent) : null;
+      const monthlyEmiPaise = body.monthlyEmiPaise !== undefined && body.monthlyEmiPaise !== null ? Number(body.monthlyEmiPaise) : null;
+      const dueDateDay = body.dueDateDay !== undefined && body.dueDateDay !== null ? Number(body.dueDateDay) : null;
+      const notes = typeof body.notes === 'string' ? body.notes.trim() : null;
+
+      if (!name || name.length > 120) {
+        sendJson(res, 400, { error: 'Liability name is required (max 120 characters)' });
+        return true;
+      }
+      if (isNaN(currentBalancePaise) || currentBalancePaise < 0) {
+        sendJson(res, 400, { error: 'Valid non-negative balance is required' });
+        return true;
+      }
+
+      const id = randomUUID();
+      const now = new Date().toISOString();
+      db.prepare(`
+        INSERT INTO liabilities (id, user_id, name, category, lender_or_institution, current_balance_paise, original_amount_paise, interest_rate_percent, monthly_emi_paise, due_date_day, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, user.id, name, category, lenderOrInstitution, currentBalancePaise, originalAmountPaise, interestRatePercent, monthlyEmiPaise, dueDateDay, notes, now, now);
+
+      const created = db.prepare('SELECT * FROM liabilities WHERE id = ?').get(id) as Record<string, unknown>;
+      sendJson(res, 201, {
+        liability: {
+          id: String(created.id),
+          userId: String(created.user_id),
+          name: String(created.name),
+          category: String(created.category) as any,
+          lenderOrInstitution: created.lender_or_institution ? String(created.lender_or_institution) : null,
+          currentBalancePaise: Number(created.current_balance_paise || 0),
+          originalAmountPaise: created.original_amount_paise !== null && created.original_amount_paise !== undefined ? Number(created.original_amount_paise) : null,
+          interestRatePercent: created.interest_rate_percent !== null && created.interest_rate_percent !== undefined ? Number(created.interest_rate_percent) : null,
+          monthlyEmiPaise: created.monthly_emi_paise !== null && created.monthly_emi_paise !== undefined ? Number(created.monthly_emi_paise) : null,
+          dueDateDay: created.due_date_day !== null && created.due_date_day !== undefined ? Number(created.due_date_day) : null,
+          notes: created.notes ? String(created.notes) : null,
+          createdAt: String(created.created_at),
+          updatedAt: String(created.updated_at),
+        },
+      });
+      return true;
+    }
+
+    // 19. PUT /api/liabilities/:id & DELETE /api/liabilities/:id
+    if (pathname.startsWith('/api/liabilities/') && pathname.split('/').length === 4) {
+      const resolved = resolveAuthenticatedUser(db, req);
+      if (!resolved) {
+        sendJson(res, 401, { error: 'Authentication required' });
+        return true;
+      }
+      const { user } = resolved;
+      const liabilityId = pathname.split('/')[3];
+
+      const existing = db.prepare('SELECT * FROM liabilities WHERE id = ? AND user_id = ?').get(liabilityId, user.id) as Record<string, unknown> | undefined;
+      if (!existing) {
+        sendJson(res, 404, { error: 'Liability not found' });
+        return true;
+      }
+
+      if (method === 'DELETE') {
+        db.prepare('DELETE FROM liabilities WHERE id = ? AND user_id = ?').run(liabilityId, user.id);
+        sendJson(res, 200, { ok: true });
+        return true;
+      }
+
+      if (method === 'PUT') {
+        const body = await readJsonBody(req);
+        const name = typeof body.name === 'string' ? body.name.trim() : String(existing.name);
+        const category = typeof body.category === 'string' ? body.category.trim() : String(existing.category);
+        const lenderOrInstitution: string | null =
+          body.lenderOrInstitution !== undefined
+            ? typeof body.lenderOrInstitution === 'string'
+              ? body.lenderOrInstitution.trim()
+              : null
+            : existing.lender_or_institution
+            ? String(existing.lender_or_institution)
+            : null;
+        const currentBalancePaise =
+          body.currentBalancePaise !== undefined
+            ? Number(body.currentBalancePaise)
+            : Number(existing.current_balance_paise);
+        const originalAmountPaise: number | null =
+          body.originalAmountPaise !== undefined
+            ? body.originalAmountPaise !== null
+              ? Number(body.originalAmountPaise)
+              : null
+            : existing.original_amount_paise !== null && existing.original_amount_paise !== undefined
+            ? Number(existing.original_amount_paise)
+            : null;
+        const interestRatePercent: number | null =
+          body.interestRatePercent !== undefined
+            ? body.interestRatePercent !== null
+              ? Number(body.interestRatePercent)
+              : null
+            : existing.interest_rate_percent !== null && existing.interest_rate_percent !== undefined
+            ? Number(existing.interest_rate_percent)
+            : null;
+        const monthlyEmiPaise: number | null =
+          body.monthlyEmiPaise !== undefined
+            ? body.monthlyEmiPaise !== null
+              ? Number(body.monthlyEmiPaise)
+              : null
+            : existing.monthly_emi_paise !== null && existing.monthly_emi_paise !== undefined
+            ? Number(existing.monthly_emi_paise)
+            : null;
+        const dueDateDay: number | null =
+          body.dueDateDay !== undefined
+            ? body.dueDateDay !== null
+              ? Number(body.dueDateDay)
+              : null
+            : existing.due_date_day !== null && existing.due_date_day !== undefined
+            ? Number(existing.due_date_day)
+            : null;
+        const notes: string | null =
+          body.notes !== undefined
+            ? typeof body.notes === 'string'
+              ? body.notes.trim()
+              : null
+            : existing.notes
+            ? String(existing.notes)
+            : null;
+        const now = new Date().toISOString();
+
+        db.prepare(`
+          UPDATE liabilities
+          SET name = ?, category = ?, lender_or_institution = ?, current_balance_paise = ?, original_amount_paise = ?, interest_rate_percent = ?, monthly_emi_paise = ?, due_date_day = ?, notes = ?, updated_at = ?
+          WHERE id = ? AND user_id = ?
+        `).run(name, category, lenderOrInstitution, currentBalancePaise, originalAmountPaise, interestRatePercent, monthlyEmiPaise, dueDateDay, notes, now, liabilityId, user.id);
+
+        const updated = db.prepare('SELECT * FROM liabilities WHERE id = ?').get(liabilityId) as Record<string, unknown>;
+        sendJson(res, 200, {
+          liability: {
+            id: String(updated.id),
+            userId: String(updated.user_id),
+            name: String(updated.name),
+            category: String(updated.category) as any,
+            lenderOrInstitution: updated.lender_or_institution ? String(updated.lender_or_institution) : null,
+            currentBalancePaise: Number(updated.current_balance_paise || 0),
+            originalAmountPaise: updated.original_amount_paise !== null && updated.original_amount_paise !== undefined ? Number(updated.original_amount_paise) : null,
+            interestRatePercent: updated.interest_rate_percent !== null && updated.interest_rate_percent !== undefined ? Number(updated.interest_rate_percent) : null,
+            monthlyEmiPaise: updated.monthly_emi_paise !== null && updated.monthly_emi_paise !== undefined ? Number(updated.monthly_emi_paise) : null,
+            dueDateDay: updated.due_date_day !== null && updated.due_date_day !== undefined ? Number(updated.due_date_day) : null,
+            notes: updated.notes ? String(updated.notes) : null,
+            createdAt: String(updated.created_at),
+            updatedAt: String(updated.updated_at),
+          },
         });
         return true;
       }
