@@ -28,6 +28,8 @@ import {
   supabaseCreateLiability,
   supabaseUpdateLiability,
   supabaseDeleteLiability,
+  supabaseImportTransactions,
+  supabaseRestoreBackup,
 } from '../lib/supabaseService';
 import {
   Asset,
@@ -167,6 +169,23 @@ interface FinanceContextValue {
 
   updateProfile: (patch: Partial<UserProfile>) => Promise<{ ok: boolean; error?: string }>;
   resetAllData: (confirmText: string) => Promise<{ ok: boolean; error?: string }>;
+  importTransactions: (
+    transactions: Array<{
+      type: 'expense' | 'income';
+      title: string;
+      amountPaise: number;
+      transactionDate: string;
+      categoryId?: string | null;
+      incomeSource?: string | null;
+      paymentMethod?: string | null;
+      mealSlot?: string | null;
+      notes?: string | null;
+    }>
+  ) => Promise<{ ok: boolean; count?: number; error?: string }>;
+  restoreWorkspace: (
+    backup: any,
+    mode?: 'merge' | 'replace'
+  ) => Promise<{ ok: boolean; error?: string }>;
 
   registerUser: (
     email: string,
@@ -1082,6 +1101,90 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [getHeaders, addToast, user]
   );
 
+  const importTransactions = useCallback(
+    async (
+      txList: Array<{
+        type: 'expense' | 'income';
+        title: string;
+        amountPaise: number;
+        transactionDate: string;
+        categoryId?: string | null;
+        incomeSource?: string | null;
+        paymentMethod?: string | null;
+        mealSlot?: string | null;
+        notes?: string | null;
+      }>
+    ) => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseImportTransactions(user.id, txList);
+        if (!res.ok) {
+          return { ok: false, error: res.error || 'Failed to import transactions' };
+        }
+        await refreshBootstrap();
+        addToast({
+          type: 'success',
+          title: 'Import Successful',
+          description: `Imported ${res.count || txList.length} transaction(s) into your ledger.`,
+        });
+        return { ok: true, count: res.count || txList.length };
+      }
+
+      const res = await fetch('/api/transactions/import', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ transactions: txList }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Failed to import transactions' };
+      }
+      await refreshBootstrap();
+      addToast({
+        type: 'success',
+        title: 'Import Successful',
+        description: `Imported ${data.count || txList.length} transaction(s) into your ledger.`,
+      });
+      return { ok: true, count: data.count || txList.length };
+    },
+    [getHeaders, addToast, user, refreshBootstrap]
+  );
+
+  const restoreWorkspace = useCallback(
+    async (backup: any, mode: 'merge' | 'replace' = 'merge') => {
+      if (isSupabaseConfigured && user) {
+        const res = await supabaseRestoreBackup(user.id, backup, mode);
+        if (!res.ok) {
+          return { ok: false, error: res.error || 'Failed to restore backup' };
+        }
+        await refreshBootstrap();
+        addToast({
+          type: 'success',
+          title: 'Workspace Restored',
+          description: `Successfully restored workspace (${mode === 'replace' ? 'Full Replace' : 'Merged'}).`,
+        });
+        return { ok: true };
+      }
+
+      const res = await fetch('/api/data/restore', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ backup, mode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Failed to restore backup' };
+      }
+      await refreshBootstrap();
+      addToast({
+        type: 'success',
+        title: 'Workspace Restored',
+        description: `Successfully restored workspace (${mode === 'replace' ? 'Full Replace' : 'Merged'}).`,
+      });
+      return { ok: true };
+    },
+    [getHeaders, addToast, user, refreshBootstrap]
+  );
+
   const registerUser = useCallback(
     async (email: string, fullName: string, password: string) => {
       if (isSupabaseConfigured) {
@@ -1306,6 +1409,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteOrArchiveCategory,
         updateProfile,
         resetAllData,
+        importTransactions,
+        restoreWorkspace,
         registerUser,
         loginUser,
         loginWithGoogle,

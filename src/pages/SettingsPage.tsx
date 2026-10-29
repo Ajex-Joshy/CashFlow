@@ -7,6 +7,7 @@ import {
   Database,
   Download,
   Edit3,
+  FileSpreadsheet,
   Globe,
   Landmark,
   LogOut,
@@ -15,11 +16,14 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  Upload,
   UserCheck,
   X,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
+import { ImportCSVModal } from '../components/modals/ImportCSVModal';
+import { RestoreBackupModal } from '../components/modals/RestoreBackupModal';
 import {
   CurrencyCode,
   DateFormatOption,
@@ -49,6 +53,8 @@ export const SettingsPage: React.FC = () => {
     categories,
     activeCategories,
     transactions,
+    assets,
+    liabilities,
     formatCurrency,
     updateProfile,
     resetAllData,
@@ -110,6 +116,10 @@ export const SettingsPage: React.FC = () => {
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetError, setResetError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
+
+  // Import / Restore Modals
+  const [importCsvOpen, setImportCsvOpen] = useState(false);
+  const [restoreBackupOpen, setRestoreBackupOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -411,6 +421,8 @@ export const SettingsPage: React.FC = () => {
       user,
       categories,
       transactions,
+      assets,
+      liabilities,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: 'application/json;charset=utf-8;',
@@ -1165,39 +1177,86 @@ export const SettingsPage: React.FC = () => {
         </section>
       </form>
 
-      {/* Safe Data Export */}
-      <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle space-y-4">
-        <div className="flex items-center gap-2.5">
-          <Database className="w-5 h-5 text-emerald-600" />
+      {/* Data Export & Import */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Safe Data Export */}
+        <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle flex flex-col justify-between space-y-4">
           <div>
-            <h2 className="text-base font-bold text-stone-900 dark:text-white">
-              Data Export
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Export your complete relational database records in CSV or JSON format.
+            <div className="flex items-center gap-2.5">
+              <Download className="w-5 h-5 text-emerald-600" />
+              <div>
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">
+                  Data Export
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Export complete database records in CSV or JSON format.
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-3 leading-relaxed">
+              Download your transactions ledger as a spreadsheet CSV or create a complete JSON workspace backup including categories, transactions, and net worth balance sheet items.
             </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 hover:bg-stone-200/80 transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export All Transactions (CSV)</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJSON}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 hover:bg-stone-200/80 transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export Full Workspace Backup (JSON)</span>
-          </button>
-        </div>
-      </section>
+          <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-stone-850 hover:bg-stone-200 dark:hover:bg-stone-800 text-stone-800 dark:text-stone-200 transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportJSON}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-stone-100 dark:bg-stone-850 hover:bg-stone-200 dark:hover:bg-stone-800 text-stone-800 dark:text-stone-200 transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              <span>Full Backup (JSON)</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Safe Data Import */}
+        <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle flex flex-col justify-between space-y-4">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <Upload className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <div>
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">
+                  Data Import & Restore
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Import transactions from CSV or restore a JSON backup.
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-3 leading-relaxed">
+              Bulk-upload transactions with automatic category matching, or restore an entire workspace backup file with Merge or Full Replace options.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setImportCsvOpen(true)}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50 transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Import CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRestoreBackupOpen(true)}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50 transition-colors"
+            >
+              <Database className="w-4 h-4" />
+              <span>Restore Backup</span>
+            </button>
+          </div>
+        </section>
+      </div>
 
       {/* Account & Danger Zone */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1301,6 +1360,18 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* CSV Transaction Import Modal */}
+      <ImportCSVModal
+        isOpen={importCsvOpen}
+        onClose={() => setImportCsvOpen(false)}
+      />
+
+      {/* JSON Workspace Restore Modal */}
+      <RestoreBackupModal
+        isOpen={restoreBackupOpen}
+        onClose={() => setRestoreBackupOpen(false)}
+      />
     </div>
   );
 };

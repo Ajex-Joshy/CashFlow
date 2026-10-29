@@ -954,3 +954,200 @@ export async function supabaseDeleteLiability(id: string): Promise<{ ok: boolean
     return { ok: false, error: err?.message || 'Failed to delete liability' };
   }
 }
+
+// -------------------------------------------------------------
+// Bulk Import & Restore (Supabase)
+// -------------------------------------------------------------
+
+export async function supabaseImportTransactions(
+  userId: string,
+  txList: Array<{
+    type: 'expense' | 'income';
+    title: string;
+    amountPaise: number;
+    transactionDate: string;
+    categoryId?: string | null;
+    incomeSource?: string | null;
+    paymentMethod?: string | null;
+    mealSlot?: string | null;
+    notes?: string | null;
+  }>
+): Promise<{ ok: boolean; count?: number; error?: string }> {
+  try {
+    const rows = txList.map((tx) => ({
+      user_id: userId,
+      type: tx.type,
+      title: tx.title,
+      amount_paise: tx.amountPaise,
+      transaction_date: tx.transactionDate,
+      category_id: tx.type === 'expense' ? tx.categoryId || null : null,
+      income_source: tx.type === 'income' ? tx.incomeSource || tx.title : null,
+      payment_method: tx.paymentMethod || null,
+      meal_slot: tx.mealSlot || null,
+      notes: tx.notes || null,
+    }));
+
+    const BATCH_SIZE = 100;
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      const { error } = await supabase.from('transactions').insert(batch);
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+    }
+    return { ok: true, count: rows.length };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to import transactions' };
+  }
+}
+
+export async function supabaseRestoreBackup(
+  userId: string,
+  backup: {
+    categories?: any[];
+    transactions?: any[];
+    assets?: any[];
+    liabilities?: any[];
+    user?: any;
+  },
+  mode: 'merge' | 'replace'
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (mode === 'replace') {
+      await supabase.from('transactions').delete().eq('user_id', userId);
+      await supabase.from('assets').delete().eq('user_id', userId);
+      await supabase.from('liabilities').delete().eq('user_id', userId);
+    }
+
+    // 1. Restore categories if present
+    const { data: catRows } = await supabase
+      .from('categories')
+      .select('*')
+      .eq('user_id', userId);
+    const existingCats: Category[] = (catRows || []).map(mapDbCategory);
+    const existingCatNames = new Set(existingCats.map((c: Category) => c.name.toLowerCase()));
+    const catIdMap = new Map<string, string>(); // oldId -> newId
+
+    // Map existing
+    existingCats.forEach((c: Category) => {
+      catIdMap.set(c.id, c.id);
+      catIdMap.set(c.slug, c.id);
+    });
+
+    if (Array.isArray(backup.categories) && backup.categories.length > 0) {
+      for (const cat of backup.categories) {
+        if (!cat || !cat.name) continue;
+        const lower = cat.name.toLowerCase();
+        if (existingCatNames.has(lower)) {
+          const match = existingCats.find((c: Category) => c.name.toLowerCase() === lower);
+          if (match && cat.id) catIdMap.set(cat.id, match.id);
+          continue;
+        }
+
+        const { data: newCat, error } = await supabase
+          .from('categories')
+          .insert({
+            user_id: userId,
+            name: cat.name,
+            slug: cat.slug || cat.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            color: cat.color || '#2563EB',
+            icon: cat.icon || 'Folder',
+            type: cat.type || 'expense',
+            monthly_budget_paise: cat.monthlyBudgetPaise || cat.monthly_budget_paise || null,
+            is_default: false,
+            is_archived: Boolean(cat.isArchived || cat.is_archived),
+          })
+          .select()
+          .single();
+
+        if (!error && newCat) {
+          existingCatNames.add(lower);
+          if (cat.id) catIdMap.set(cat.id, newCat.id);
+        }
+      }
+    }
+
+    // 2. Restore transactions
+    if (Array.isArray(backup.transactions) && backup.transactions.length > 0) {
+      const existingTxSet = new Set<string>();
+      if (mode === 'merge') {
+        const { data: existingTx } = await supabase
+          .from('transactions')
+          .select('transaction_date, amount_paise, title')
+          .eq('user_id', userId);
+        (existingTx || []).forEach((t) => {
+          existingTxSet.add(`${t.transaction_date}|${t.amount_paise}|${(t.title || '').trim().toLowerCase()}`);
+        });
+      }
+
+      const txToInsert = backup.transactions
+        .filter((t) => {
+          if (!t || !t.transactionDate && !t.transaction_date) return false;
+          const date = t.transactionDate || t.transaction_date;
+          const amt = t.amountPaise !== undefined ? t.amountPaise : t.amount_paise;
+          const title = (t.title || '').trim().toLowerCase();
+          if (mode === 'merge' && existingTxSet.has(`${date}|${amt}|${title}`)) {
+            return false;
+          }
+          return true;
+        })
+        .map((t) => {
+          const oldCatId = t.categoryId || t.category_id;
+          const mappedCatId = oldCatId ? catIdMap.get(oldCatId) || oldCatId : null;
+          return {
+            user_id: userId,
+            type: t.type || 'expense',
+            title: t.title || 'Untitled',
+            amount_paise: t.amountPaise !== undefined ? t.amountPaise : t.amount_paise || 0,
+            transaction_date: t.transactionDate || t.transaction_date,
+            category_id: t.type === 'income' ? null : mappedCatId,
+            income_source: t.incomeSource || t.income_source || null,
+            payment_method: t.paymentMethod || t.payment_method || null,
+            meal_slot: t.mealSlot || t.meal_slot || null,
+            notes: t.notes || null,
+          };
+        });
+
+      const BATCH_SIZE = 100;
+      for (let i = 0; i < txToInsert.length; i += BATCH_SIZE) {
+        const batch = txToInsert.slice(i, i + BATCH_SIZE);
+        await supabase.from('transactions').insert(batch);
+      }
+    }
+
+    // 3. Restore assets
+    if (Array.isArray(backup.assets) && backup.assets.length > 0) {
+      const assetRows = backup.assets.map((a) => ({
+        user_id: userId,
+        name: a.name,
+        category: a.category || 'cash_savings',
+        institution_or_platform: a.institutionOrPlatform || a.institution_or_platform || null,
+        value_paise: a.valuePaise !== undefined ? a.valuePaise : a.value_paise || 0,
+        is_liquid: Boolean(a.isLiquid ?? a.is_liquid),
+        notes: a.notes || null,
+      }));
+      await supabase.from('assets').insert(assetRows);
+    }
+
+    // 4. Restore liabilities
+    if (Array.isArray(backup.liabilities) && backup.liabilities.length > 0) {
+      const liabRows = backup.liabilities.map((l) => ({
+        user_id: userId,
+        name: l.name,
+        category: l.category || 'credit_card',
+        lender_or_institution: l.lenderOrInstitution || l.lender_or_institution || null,
+        current_balance_paise: l.currentBalancePaise !== undefined ? l.currentBalancePaise : l.current_balance_paise || 0,
+        original_amount_paise: l.originalAmountPaise !== undefined ? l.originalAmountPaise : l.original_amount_paise || null,
+        interest_rate_percent: l.interestRatePercent !== undefined ? l.interestRatePercent : l.interest_rate_percent || null,
+        monthly_emi_paise: l.monthlyEmiPaise !== undefined ? l.monthlyEmiPaise : l.monthly_emi_paise || null,
+        due_date_day: l.dueDateDay !== undefined ? l.dueDateDay : l.due_date_day || null,
+        notes: l.notes || null,
+      }));
+      await supabase.from('liabilities').insert(liabRows);
+    }
+
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Restore failed' };
+  }
+}

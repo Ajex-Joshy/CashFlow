@@ -947,6 +947,162 @@ export async function handleApiRequest(
       return true;
     }
 
+    // POST /api/transactions/import (Bulk CSV/Batch Import)
+    if (pathname === '/api/transactions/import' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const items = Array.isArray(body.transactions) ? body.transactions : [];
+      const now = new Date().toISOString();
+
+      const insertTx = db.prepare(`
+        INSERT INTO transactions (
+          id, user_id, type, title, amount_paise, transaction_date,
+          category_id, income_source, payment_method, meal_slot, notes,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      db.exec('BEGIN');
+      try {
+        for (const item of items) {
+          const id = crypto.randomUUID();
+          insertTx.run(
+            id,
+            user.id,
+            item.type || 'expense',
+            item.title || 'Untitled',
+            item.amountPaise || 0,
+            item.transactionDate,
+            item.type === 'income' ? null : (item.categoryId || null),
+            item.type === 'income' ? (item.incomeSource || item.title || null) : null,
+            item.paymentMethod || null,
+            item.mealSlot || null,
+            item.notes || null,
+            now,
+            now
+          );
+        }
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        count: items.length,
+        transactions: getTransactionsForUser(db, user.id),
+      });
+      return true;
+    }
+
+    // POST /api/data/restore (Full Workspace Backup Restore)
+    if (pathname === '/api/data/restore' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const backup = (body.backup || {}) as Record<string, any>;
+      const mode = body.mode === 'replace' ? 'replace' : 'merge';
+      const now = new Date().toISOString();
+
+      db.exec('BEGIN');
+      try {
+        if (mode === 'replace') {
+          db.prepare('DELETE FROM transactions WHERE user_id = ?').run(user.id);
+          db.prepare('DELETE FROM assets WHERE user_id = ?').run(user.id);
+          db.prepare('DELETE FROM liabilities WHERE user_id = ?').run(user.id);
+        }
+
+        const existingCats = getCategoriesForUser(db, user.id);
+        const existingCatNames = new Set(existingCats.map((c) => c.name.toLowerCase()));
+        const catIdMap = new Map<string, string>();
+        existingCats.forEach((c) => {
+          catIdMap.set(c.id, c.id);
+          catIdMap.set(c.slug, c.id);
+        });
+
+        if (Array.isArray(backup.categories)) {
+          const insertCat = db.prepare(`
+            INSERT INTO categories (
+              id, user_id, name, slug, color, icon, type, monthly_budget_paise,
+              budget_bucket, is_default, is_archived, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+
+          for (const cat of backup.categories) {
+            if (!cat || !cat.name) continue;
+            const lower = cat.name.toLowerCase();
+            if (existingCatNames.has(lower)) {
+              const match = existingCats.find((c) => c.name.toLowerCase() === lower);
+              if (match && cat.id) catIdMap.set(cat.id, match.id);
+              continue;
+            }
+            const id = crypto.randomUUID();
+            const slug = cat.slug || cat.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            insertCat.run(
+              id,
+              user.id,
+              cat.name,
+              slug,
+              cat.color || '#2563EB',
+              cat.icon || 'Folder',
+              cat.type || 'expense',
+              cat.monthlyBudgetPaise || cat.monthly_budget_paise || null,
+              'needs',
+              0,
+              cat.isArchived ? 1 : 0,
+              now,
+              now
+            );
+            existingCatNames.add(lower);
+            if (cat.id) catIdMap.set(cat.id, id);
+          }
+        }
+
+        if (Array.isArray(backup.transactions)) {
+          const insertTx = db.prepare(`
+            INSERT INTO transactions (
+              id, user_id, type, title, amount_paise, transaction_date,
+              category_id, income_source, payment_method, meal_slot, notes,
+              created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+
+          for (const t of backup.transactions) {
+            if (!t || (!t.transactionDate && !t.transaction_date)) continue;
+            const oldCatId = t.categoryId || t.category_id;
+            const mappedCatId = oldCatId ? catIdMap.get(oldCatId) || oldCatId : null;
+            const id = crypto.randomUUID();
+            insertTx.run(
+              id,
+              user.id,
+              t.type || 'expense',
+              t.title || 'Untitled',
+              t.amountPaise !== undefined ? t.amountPaise : t.amount_paise || 0,
+              t.transactionDate || t.transaction_date,
+              t.type === 'income' ? null : mappedCatId,
+              t.type === 'income' ? (t.incomeSource || t.income_source || t.title || null) : null,
+              t.paymentMethod || t.payment_method || null,
+              t.mealSlot || t.meal_slot || null,
+              t.notes || null,
+              now,
+              now
+            );
+          }
+        }
+
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        user: mapUserRow(getUserById(db, user.id)!),
+        categories: getCategoriesForUser(db, user.id),
+        transactions: getTransactionsForUser(db, user.id),
+      });
+      return true;
+    }
+
     // 9. POST /api/transactions (Create Expense or Income)
     if (pathname === '/api/transactions' && method === 'POST') {
       const body = await readJsonBody(req);
