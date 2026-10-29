@@ -10,8 +10,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
+  ExternalLink,
   Flame,
   Plus,
+  Receipt,
   Sparkles,
   Target,
   Trash2,
@@ -49,7 +51,10 @@ export const BudgetsPage: React.FC = () => {
     updateCategory,
     deleteOrArchiveCategory,
     openAddExpense,
+    openEditExpense,
     formatCurrency,
+    formatDate,
+    navigateToFilteredTransactions,
   } = useFinance();
 
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthIso);
@@ -71,6 +76,9 @@ export const BudgetsPage: React.FC = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // Inspect Category Monthly Expenses Modal State
+  const [inspectCategory, setInspectCategory] = useState<Category | null>(null);
+
   const archivedCats = useMemo(() => categories.filter((c) => c.isArchived), [categories]);
 
   // Calculate full budget & pacing summary for the selected month
@@ -88,6 +96,31 @@ export const BudgetsPage: React.FC = () => {
       return true;
     });
   }, [summary.categoryMetrics, activeTab]);
+
+  const inspectCategoryMetric = useMemo(() => {
+    if (!inspectCategory) return null;
+    return (
+      summary.categoryMetrics.find((m) => m.category.id === inspectCategory.id) || null
+    );
+  }, [inspectCategory, summary.categoryMetrics]);
+
+  const inspectCategoryTxs = useMemo(() => {
+    if (!inspectCategory) return [];
+    const targetId = inspectCategory.id;
+    const targetSlug = inspectCategory.slug?.toLowerCase();
+    const targetName = inspectCategory.name.toLowerCase();
+
+    return transactions
+      .filter((tx) => {
+        if (tx.type !== 'expense') return false;
+        if (!tx.transactionDate.startsWith(selectedMonth)) return false;
+        if (tx.categoryId === targetId) return true;
+        if (targetSlug && tx.categoryId?.toLowerCase() === targetSlug) return true;
+        if (tx.categoryName && tx.categoryName.toLowerCase() === targetName) return true;
+        return false;
+      })
+      .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
+  }, [inspectCategory, transactions, selectedMonth]);
 
   const openCreateModal = () => {
     setEditingCat(null);
@@ -567,7 +600,16 @@ export const BudgetsPage: React.FC = () => {
             return (
               <div
                 key={cat.id}
-                className={`rounded-2xl bg-white dark:bg-[#14161B] border p-4 shadow-subtle flex flex-col justify-between transition group ${
+                onClick={() => setInspectCategory(cat)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setInspectCategory(cat);
+                  }
+                }}
+                className={`cursor-pointer rounded-2xl bg-white dark:bg-[#14161B] border p-4 shadow-subtle hover:shadow-md hover:border-emerald-500/60 dark:hover:border-emerald-500/50 flex flex-col justify-between transition-all group active:scale-[0.995] ${
                   item.status === 'overbudget'
                     ? 'border-rose-300 dark:border-rose-900/60'
                     : 'border-stone-200/85 dark:border-stone-800/90'
@@ -582,8 +624,12 @@ export const BudgetsPage: React.FC = () => {
                         <h3 className="text-sm font-bold text-stone-900 dark:text-white truncate">
                           {cat.name}
                         </h3>
-                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                          {item.transactionCount} {item.transactionCount === 1 ? 'transaction' : 'transactions'}
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 inline-flex items-center gap-1 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                          <span>
+                            {item.transactionCount}{' '}
+                            {item.transactionCount === 1 ? 'transaction' : 'transactions'}
+                          </span>
+                          <ChevronRight className="w-3 h-3 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
                         </p>
                       </div>
                     </div>
@@ -592,7 +638,10 @@ export const BudgetsPage: React.FC = () => {
                     <div className="flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       <button
                         type="button"
-                        onClick={() => openEditModal(cat)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditModal(cat);
+                        }}
                         className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
                         title="Edit name, icon, color, or budget"
                         aria-label={`Edit ${cat.name}`}
@@ -601,7 +650,10 @@ export const BudgetsPage: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => initiateDeleteCategory(cat)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          initiateDeleteCategory(cat);
+                        }}
                         className="p-1.5 text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
                         title="Delete or archive category"
                         aria-label={`Delete ${cat.name}`}
@@ -623,7 +675,10 @@ export const BudgetsPage: React.FC = () => {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => openEditModal(cat)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditModal(cat);
+                        }}
                         className="text-xs text-emerald-600 dark:text-emerald-400 font-medium hover:underline"
                       >
                         + Set Budget
@@ -677,7 +732,10 @@ export const BudgetsPage: React.FC = () => {
                     <span className="text-stone-400">Quick action</span>
                     <button
                       type="button"
-                      onClick={() => openAddExpense(cat.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openAddExpense(cat.id);
+                      }}
                       className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
                     >
                       + Log expense
@@ -935,6 +993,223 @@ export const BudgetsPage: React.FC = () => {
                 className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
               >
                 {isDeleting ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. Category Monthly Expenses Inspection Modal */}
+      {inspectCategory && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInspectCategory(null);
+          }}
+        >
+          <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-slide-up">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 dark:border-stone-800">
+              <div className="flex items-center gap-3 min-w-0">
+                <CategoryIcon
+                  name={inspectCategory.icon}
+                  color={inspectCategory.color}
+                  withBadge
+                  badgeSize="md"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-stone-900 dark:text-white truncate">
+                      {inspectCategory.name}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                      {summary.monthLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    {inspectCategoryTxs.length}{' '}
+                    {inspectCategoryTxs.length === 1 ? 'expense' : 'expenses'} recorded this month
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(inspectCategory)}
+                  className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                  title="Edit category budget"
+                  aria-label="Edit budget"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectCategory(null)}
+                  className="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                  aria-label="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Monthly Budget Summary Banner */}
+            <div className="px-6 py-3.5 bg-stone-50/80 dark:bg-[#14161B] border-b border-stone-100 dark:border-stone-800">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    Total Spent in {summary.monthLabel}
+                  </span>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-xl font-extrabold text-stone-900 dark:text-white tabular-nums">
+                      {formatCurrency(inspectCategoryMetric?.spentPaise || 0)}
+                    </span>
+                    {inspectCategoryMetric && inspectCategoryMetric.budgetPaise > 0 ? (
+                      <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+                        of {formatCurrency(inspectCategoryMetric.budgetPaise)} limit
+                      </span>
+                    ) : (
+                      <span className="text-xs text-stone-400 italic">No budget limit set</span>
+                    )}
+                  </div>
+                </div>
+
+                {inspectCategoryMetric && inspectCategoryMetric.budgetPaise > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold ${
+                        inspectCategoryMetric.status === 'overbudget'
+                          ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900'
+                          : inspectCategoryMetric.percentUsed! >= 75
+                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900'
+                          : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900'
+                      }`}
+                    >
+                      {inspectCategoryMetric.percentUsed}% used •{' '}
+                      {inspectCategoryMetric.remainingPaise < 0
+                        ? `${formatCurrency(Math.abs(inspectCategoryMetric.remainingPaise))} over`
+                        : `${formatCurrency(inspectCategoryMetric.remainingPaise)} left`}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Transactions List */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-2.5 divide-y divide-stone-100 dark:divide-stone-800">
+              {inspectCategoryTxs.length === 0 ? (
+                <div className="py-12 flex flex-col items-center justify-center text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-400 mb-3">
+                    <Receipt className="w-6 h-6" />
+                  </div>
+                  <p className="text-sm font-semibold text-stone-800 dark:text-stone-200">
+                    No expenses in {inspectCategory.name} this month
+                  </p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-xs">
+                    You haven't logged any expenses under {inspectCategory.name} for {summary.monthLabel}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInspectCategory(null);
+                      openAddExpense(inspectCategory.id);
+                    }}
+                    className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Log Expense</span>
+                  </button>
+                </div>
+              ) : (
+                inspectCategoryTxs.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="pt-2.5 first:pt-0 flex items-center justify-between gap-3 group"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs sm:text-sm font-semibold text-stone-900 dark:text-white truncate">
+                          {tx.title}
+                        </p>
+                        {tx.mealSlot && (
+                          <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 capitalize">
+                            {tx.mealSlot}
+                          </span>
+                        )}
+                        {tx.paymentMethod && (
+                          <span className="hidden sm:inline-block px-1.5 py-0.2 rounded text-[10px] font-medium bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400">
+                            {tx.paymentMethod}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                        <span>{formatDate(tx.transactionDate)}</span>
+                        {tx.notes && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate max-w-[200px] italic">{tx.notes}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-sm font-bold tabular-nums text-stone-900 dark:text-white">
+                        -{formatCurrency(tx.amountPaise)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInspectCategory(null);
+                          openEditExpense(tx);
+                        }}
+                        className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                        title="Edit expense"
+                        aria-label={`Edit ${tx.title}`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-3.5 bg-stone-50 dark:bg-[#14161B] border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const [y, m] = selectedMonth.split('-');
+                  const daysInMonth = new Date(parseInt(y, 10), parseInt(m, 10), 0).getDate();
+                  navigateToFilteredTransactions({
+                    type: 'expense',
+                    categoryId: inspectCategory.id,
+                    startDate: `${selectedMonth}-01`,
+                    endDate: `${selectedMonth}-${String(daysInMonth).padStart(2, '0')}`,
+                  });
+                  setInspectCategory(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                <span>View in Transactions Ledger</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const catId = inspectCategory.id;
+                  setInspectCategory(null);
+                  openAddExpense(catId);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Log Expense</span>
               </button>
             </div>
           </div>
