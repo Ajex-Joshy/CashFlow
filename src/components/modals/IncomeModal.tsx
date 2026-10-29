@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, X } from 'lucide-react';
+import { Calendar, Sparkles, X } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import {
   CURRENCY_SYMBOLS,
@@ -7,7 +7,18 @@ import {
   paiseToInputString,
   parseAmountToPaise,
 } from '../../lib/money';
+import { addDaysISO } from '../../lib/analytics';
 import { INCOME_SOURCES, PAYMENT_METHODS } from '../../lib/constants';
+
+const DEFAULT_QUICK_INCOME: { title: string; source: string }[] = [
+  { title: 'Monthly Allowance', source: 'Mom' },
+  { title: 'Pocket Money', source: 'Mom' },
+  { title: 'Monthly Salary', source: 'Salary' },
+  { title: 'Freelance Payout', source: 'Freelance' },
+  { title: 'Consulting Fee', source: 'Business' },
+  { title: 'Bonus', source: 'Salary' },
+  { title: 'Gift Money', source: 'Other' },
+];
 
 export const IncomeModal: React.FC = () => {
   const {
@@ -40,8 +51,8 @@ export const IncomeModal: React.FC = () => {
   const { open, editingTransaction } = incomeModal;
   const isEditing = Boolean(editingTransaction);
 
-  const [incomeSource, setIncomeSource] = useState<string>('Salary');
   const [title, setTitle] = useState<string>('');
+  const [incomeSource, setIncomeSource] = useState<string>('Salary');
   const [amountInput, setAmountInput] = useState<string>('');
   const [transactionDate, setTransactionDate] = useState<string>(getTodayLocalISO());
   const [paymentMethod, setPaymentMethod] = useState<string>('Bank Transfer');
@@ -51,7 +62,10 @@ export const IncomeModal: React.FC = () => {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  const amountRef = useRef<HTMLInputElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+
+  const todayISO = getTodayLocalISO();
+  const yesterdayISO = addDaysISO(todayISO, -1);
 
   useEffect(() => {
     if (!open) return;
@@ -60,8 +74,8 @@ export const IncomeModal: React.FC = () => {
     setServerError(null);
 
     if (editingTransaction) {
+      setTitle(editingTransaction.title || '');
       setIncomeSource(editingTransaction.incomeSource || incomeSourceOptions[0] || 'Salary');
-      setTitle(editingTransaction.title);
       setAmountInput(paiseToInputString(editingTransaction.amountPaise));
       setTransactionDate(editingTransaction.transactionDate);
       setPaymentMethod(
@@ -70,8 +84,8 @@ export const IncomeModal: React.FC = () => {
       );
       setNotes(editingTransaction.notes || '');
     } else {
-      setIncomeSource(incomeSourceOptions[0] || 'Salary');
       setTitle('');
+      setIncomeSource(incomeSourceOptions[0] || 'Salary');
       setAmountInput('');
       setTransactionDate(getTodayLocalISO());
       setPaymentMethod(showDepositMethod ? paymentMethodOptions[0] || 'Bank Transfer' : '');
@@ -79,7 +93,7 @@ export const IncomeModal: React.FC = () => {
     }
 
     setTimeout(() => {
-      amountRef.current?.focus();
+      titleInputRef.current?.focus();
     }, 40);
   }, [open, editingTransaction, incomeSourceOptions, showDepositMethod, paymentMethodOptions]);
 
@@ -95,14 +109,36 @@ export const IncomeModal: React.FC = () => {
   const parsedPaise = useMemo(() => parseAmountToPaise(amountInput), [amountInput]);
   const currencySymbol = CURRENCY_SYMBOLS[user?.currency || 'INR'] || '₹';
 
+  const applyQuickIncome = (suggestedTitle: string, suggestedSource: string) => {
+    setTitle(suggestedTitle);
+    const match = incomeSourceOptions.find(
+      (s) => s.toLowerCase() === suggestedSource.toLowerCase()
+    );
+    if (match) {
+      setIncomeSource(match);
+    } else if (suggestedSource) {
+      setIncomeSource(suggestedSource);
+    }
+    setFieldErrors((prev) => ({ ...prev, title: '', incomeSource: '' }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     const errors: Record<string, string> = {};
-    if (!incomeSource.trim()) {
-      errors.incomeSource = 'Please specify an income source.';
+    if (!title.trim()) {
+      errors.title = 'Please enter an income title (e.g., Monthly Allowance, October Salary).';
+    } else if (title.trim().length > 160) {
+      errors.title = 'Title must be 160 characters or fewer.';
     }
+
+    if (!incomeSource.trim()) {
+      errors.incomeSource = 'Please specify who or where this income is from (e.g., Mom, Salary).';
+    } else if (incomeSource.trim().length > 100) {
+      errors.incomeSource = 'Income source must be 100 characters or fewer.';
+    }
+
     if (parsedPaise === null || parsedPaise <= 0) {
       errors.amount = 'Enter a valid positive income amount.';
     }
@@ -123,13 +159,12 @@ export const IncomeModal: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const effectiveTitle = title.trim() || incomeSource.trim();
       const effectivePaymentMethod = showDepositMethod ? paymentMethod.trim() : null;
       if (isEditing && editingTransaction) {
         const res = await updateTransaction(editingTransaction.id, {
           type: 'income',
+          title: title.trim(),
           incomeSource: incomeSource.trim(),
-          title: effectiveTitle,
           amountPaise: parsedPaise!,
           transactionDate,
           paymentMethod: effectivePaymentMethod,
@@ -142,8 +177,8 @@ export const IncomeModal: React.FC = () => {
         }
       } else {
         const res = await createIncome({
+          title: title.trim(),
           incomeSource: incomeSource.trim(),
-          title: effectiveTitle,
           amountPaise: parsedPaise!,
           transactionDate,
           paymentMethod: effectivePaymentMethod,
@@ -196,25 +231,87 @@ export const IncomeModal: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 overscroll-contain" noValidate>
-          {/* Common Source Suggestions */}
+          {/* Quick-Entry Chips (when recording new income) */}
+          {!isEditing && (
+            <div>
+              <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Quick fill</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeIncomeModal();
+                    setActivePage('settings');
+                  }}
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                >
+                  Customize Sources
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DEFAULT_QUICK_INCOME.map((item, idx) => (
+                  <button
+                    key={`${item.title}-${idx}`}
+                    type="button"
+                    onClick={() => applyQuickIncome(item.title, item.source)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                      title === item.title
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : 'bg-stone-50 dark:bg-stone-800/60 text-stone-600 dark:text-stone-300 border-stone-200/80 dark:border-stone-700/70 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    {item.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 1. Income Title / Received For (Separate Field) */}
+          <div>
+            <label
+              htmlFor="income-title-input"
+              className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5"
+            >
+              Income Title / Received For <span className="text-emerald-600">*</span>
+            </label>
+            <input
+              ref={titleInputRef}
+              id="income-title-input"
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: '' }));
+              }}
+              placeholder="e.g., Monthly Allowance, October Salary, Freelance Web App"
+              className={`w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 transition-all ${
+                fieldErrors.title
+                  ? 'border-rose-400 focus:ring-rose-500/20'
+                  : 'border-stone-200 dark:border-stone-700/80 focus:border-emerald-600 focus:ring-emerald-500/20'
+              }`}
+            />
+            {fieldErrors.title && (
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {fieldErrors.title}
+              </p>
+            )}
+          </div>
+
+          {/* 2. Income Source (Separate Field) */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <label
                 htmlFor="income-source-input"
                 className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400"
               >
-                Income Source <span className="text-emerald-600">*</span>
+                Income Source (Payer / Stream) <span className="text-emerald-600">*</span>
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  closeIncomeModal();
-                  setActivePage('settings');
-                }}
-                className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-              >
-                Customize
-              </button>
+              <span className="text-[11px] text-stone-400">
+                Choose pill or type custom
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5 mb-2.5">
               {incomeSourceOptions.map((src) => {
@@ -226,12 +323,12 @@ export const IncomeModal: React.FC = () => {
                     onClick={() => {
                       setIncomeSource(src);
                       if (fieldErrors.incomeSource) {
-                        setFieldErrors({ ...fieldErrors, incomeSource: '' });
+                        setFieldErrors((prev) => ({ ...prev, incomeSource: '' }));
                       }
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
                       active
-                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                         : 'bg-stone-50 dark:bg-stone-800/60 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
                     }`}
                   >
@@ -244,9 +341,18 @@ export const IncomeModal: React.FC = () => {
               id="income-source-input"
               type="text"
               value={incomeSource}
-              onChange={(e) => setIncomeSource(e.target.value)}
-              placeholder="Or enter a custom income source…"
-              className="w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              onChange={(e) => {
+                setIncomeSource(e.target.value);
+                if (fieldErrors.incomeSource) {
+                  setFieldErrors((prev) => ({ ...prev, incomeSource: '' }));
+                }
+              }}
+              placeholder="Or enter custom source (e.g., Mom, Papa, Google, Client)…"
+              className={`w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 transition-all ${
+                fieldErrors.incomeSource
+                  ? 'border-rose-400 focus:ring-rose-500/20'
+                  : 'border-stone-200 dark:border-stone-700/80 focus:border-emerald-600 focus:ring-emerald-500/20'
+              }`}
             />
             {fieldErrors.incomeSource && (
               <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -255,7 +361,7 @@ export const IncomeModal: React.FC = () => {
             )}
           </div>
 
-          {/* Amount + Date Row */}
+          {/* 3. Amount + Date Row */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
             <div className="sm:col-span-6">
               <div className="flex items-center justify-between mb-1.5">
@@ -276,14 +382,13 @@ export const IncomeModal: React.FC = () => {
                   {currencySymbol}
                 </span>
                 <input
-                  ref={amountRef}
                   id="income-amount-input"
                   type="text"
                   inputMode="decimal"
                   value={amountInput}
                   onChange={(e) => {
                     setAmountInput(e.target.value);
-                    if (fieldErrors.amount) setFieldErrors({ ...fieldErrors, amount: '' });
+                    if (fieldErrors.amount) setFieldErrors((prev) => ({ ...prev, amount: '' }));
                   }}
                   placeholder="0.00"
                   className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl text-base sm:text-sm font-semibold tabular-nums bg-stone-50/70 dark:bg-[#1C1F26] border text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 transition-all ${
@@ -301,19 +406,50 @@ export const IncomeModal: React.FC = () => {
             </div>
 
             <div className="sm:col-span-6">
-              <label
-                htmlFor="income-date-input"
-                className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5"
-              >
-                Income Date <span className="text-emerald-600">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="income-date-input"
+                  className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400"
+                >
+                  Income Date <span className="text-emerald-600">*</span>
+                </label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setTransactionDate(todayISO)}
+                    className={`text-[11px] px-1.5 py-0.5 rounded font-medium transition-colors ${
+                      transactionDate === todayISO
+                        ? 'bg-stone-900 text-white dark:bg-stone-200 dark:text-stone-900'
+                        : 'text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTransactionDate(yesterdayISO)}
+                    className={`text-[11px] px-1.5 py-0.5 rounded font-medium transition-colors ${
+                      transactionDate === yesterdayISO
+                        ? 'bg-stone-900 text-white dark:bg-stone-200 dark:text-stone-900'
+                        : 'text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    Yest
+                  </button>
+                </div>
+              </div>
               <div className="relative">
                 <Calendar className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="income-date-input"
                   type="date"
                   value={transactionDate}
-                  onChange={(e) => setTransactionDate(e.target.value)}
+                  onChange={(e) => {
+                    setTransactionDate(e.target.value);
+                    if (fieldErrors.transactionDate) {
+                      setFieldErrors((prev) => ({ ...prev, transactionDate: '' }));
+                    }
+                  }}
                   className="w-full pl-9 pr-3 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
@@ -325,25 +461,7 @@ export const IncomeModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Description / Reference Title */}
-          <div>
-            <label
-              htmlFor="income-title-input"
-              className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5"
-            >
-              Description / Label <span className="text-stone-400 font-normal">(Optional)</span>
-            </label>
-            <input
-              id="income-title-input"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={`e.g., ${incomeSource} credit, Client project payout`}
-              className="w-full px-3.5 py-2.5 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-            />
-          </div>
-
-          {/* Deposit Mode (shown & required only when enabled in Settings) */}
+          {/* 4. Deposit Mode (shown & required only when enabled in Settings) */}
           {showDepositMethod && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -371,7 +489,7 @@ export const IncomeModal: React.FC = () => {
                       onClick={() => {
                         setPaymentMethod(method);
                         if (fieldErrors.paymentMethod) {
-                          setFieldErrors({ ...fieldErrors, paymentMethod: '' });
+                          setFieldErrors((prev) => ({ ...prev, paymentMethod: '' }));
                         }
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
@@ -393,7 +511,7 @@ export const IncomeModal: React.FC = () => {
             </div>
           )}
 
-          {/* Notes */}
+          {/* 5. Notes */}
           <div>
             <label
               htmlFor="income-note-input"
@@ -406,7 +524,7 @@ export const IncomeModal: React.FC = () => {
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Invoice number, tax deduction details, etc."
+              placeholder="Invoice number, tax deduction details, or memo…"
               className="w-full px-3.5 py-2 rounded-xl text-base sm:text-sm bg-stone-50/70 dark:bg-[#1C1F26] border border-stone-200 dark:border-stone-700/80 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
@@ -446,4 +564,3 @@ export const IncomeModal: React.FC = () => {
     </div>
   );
 };
-
