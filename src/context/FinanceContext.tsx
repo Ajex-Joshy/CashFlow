@@ -358,11 +358,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setUser(data.user);
         setCategories(data.categories || []);
         setTransactions(data.transactions || []);
+        setAssets(data.assets || []);
+        setLiabilities(data.liabilities || []);
       } else {
         localStorage.removeItem(SESSION_STORAGE_KEY);
         setUser(null);
         setCategories([]);
         setTransactions([]);
+        setAssets([]);
+        setLiabilities([]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to connect to database server');
@@ -1070,10 +1074,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const res = await supabaseResetData(user.id);
         setCategories(res.categories);
         setTransactions([]);
+        setAssets([]);
+        setLiabilities([]);
+        setUser((prev) => (prev ? { ...prev, openingBalancePaise: 0 } : null));
         addToast({
           type: 'info',
           title: 'Workspace reset complete',
-          description: 'All transactions cleared and default categories restored.',
+          description: 'All transactions, categories, and balance sheet data have been reset.',
         });
         return { ok: true };
       }
@@ -1089,11 +1096,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       setUser(data.user);
       setCategories(data.categories);
-      setTransactions(data.transactions);
+      setTransactions(data.transactions || []);
+      setAssets([]);
+      setLiabilities([]);
       addToast({
         type: 'info',
         title: 'Workspace reset complete',
-        description: 'All transactions cleared and default categories restored.',
+        description: 'All transactions, categories, and balance sheet data have been reset.',
       });
       return { ok: true };
     },

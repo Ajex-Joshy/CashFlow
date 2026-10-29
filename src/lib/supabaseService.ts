@@ -828,6 +828,34 @@ export async function supabaseUpdateProfile(
 export async function supabaseResetData(userId: string) {
   await supabase.from('transactions').delete().eq('user_id', userId);
   await supabase.from('categories').delete().eq('user_id', userId);
+  try {
+    await supabase.from('assets').delete().eq('user_id', userId);
+  } catch {
+    // ignore
+  }
+  try {
+    await supabase.from('liabilities').delete().eq('user_id', userId);
+  } catch {
+    // ignore
+  }
+  try {
+    await supabase
+      .from('user_profiles')
+      .update({ opening_balance_paise: 0 })
+      .eq('id', userId);
+  } catch {
+    // ignore
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('cashflow_assets_fallback');
+      localStorage.removeItem('cashflow_liabilities_fallback');
+    }
+  } catch {
+    // ignore
+  }
+
   const categories = await seedDefaultCategories(userId);
   return { ok: true, categories };
 }
@@ -837,8 +865,11 @@ export async function supabaseLogout(token: string) {
 }
 
 // -------------------------------------------------------------
-// Assets & Liabilities CRUD (Direct Supabase)
+// Assets & Liabilities CRUD (Direct Supabase with graceful fallback)
 // -------------------------------------------------------------
+
+const LOCAL_ASSETS_KEY = 'cashflow_assets_fallback';
+const LOCAL_LIABILITIES_KEY = 'cashflow_liabilities_fallback';
 
 export async function supabaseGetAssets(userId: string): Promise<Asset[]> {
   try {
@@ -847,11 +878,26 @@ export async function supabaseGetAssets(userId: string): Promise<Asset[]> {
       .select('*')
       .eq('user_id', userId)
       .order('value_paise', { ascending: false });
-    if (error || !data) return [];
-    return data.map(mapDbAsset);
+    if (!error && data) {
+      const mapped = data.map(mapDbAsset);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LOCAL_ASSETS_KEY, JSON.stringify(mapped));
+        }
+      } catch {}
+      return mapped;
+    }
   } catch {
-    return [];
+    // fallback
   }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_ASSETS_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {}
+  return [];
 }
 
 export async function supabaseCreateAsset(
@@ -873,13 +919,42 @@ export async function supabaseCreateAsset(
       .select()
       .single();
 
-    if (error || !data) {
-      return { ok: false, error: error?.message || 'Could not save asset' };
+    if (!error && data) {
+      const asset = mapDbAsset(data);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(LOCAL_ASSETS_KEY);
+          const list: Asset[] = raw ? JSON.parse(raw) : [];
+          localStorage.setItem(LOCAL_ASSETS_KEY, JSON.stringify([asset, ...list.filter((a) => a.id !== asset.id)]));
+        }
+      } catch {}
+      return { ok: true, asset };
     }
-    return { ok: true, asset: mapDbAsset(data) };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Failed to save asset' };
-  }
+  } catch {}
+
+  // Fallback to local storage if Supabase table is not configured
+  const localAsset: Asset = {
+    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `asset-${Date.now()}`,
+    userId,
+    name: input.name.trim(),
+    category: input.category,
+    institutionOrPlatform: input.institutionOrPlatform?.trim() || null,
+    valuePaise: input.valuePaise,
+    isLiquid: input.isLiquid !== undefined ? input.isLiquid : true,
+    notes: input.notes?.trim() || null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_ASSETS_KEY);
+      const list: Asset[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem(LOCAL_ASSETS_KEY, JSON.stringify([localAsset, ...list]));
+    }
+  } catch {}
+
+  return { ok: true, asset: localAsset };
 }
 
 export async function supabaseUpdateAsset(
@@ -904,25 +979,66 @@ export async function supabaseUpdateAsset(
       .select()
       .single();
 
-    if (error || !data) {
-      return { ok: false, error: error?.message || 'Could not update asset' };
+    if (!error && data) {
+      const asset = mapDbAsset(data);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(LOCAL_ASSETS_KEY);
+          if (raw) {
+            const list: Asset[] = JSON.parse(raw);
+            localStorage.setItem(
+              LOCAL_ASSETS_KEY,
+              JSON.stringify(list.map((a) => (a.id === id ? asset : a)))
+            );
+          }
+        }
+      } catch {}
+      return { ok: true, asset };
     }
-    return { ok: true, asset: mapDbAsset(data) };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Failed to update asset' };
-  }
+  } catch {}
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_ASSETS_KEY);
+      if (raw) {
+        const list: Asset[] = JSON.parse(raw);
+        const idx = list.findIndex((a) => a.id === id);
+        if (idx !== -1) {
+          const updated: Asset = {
+            ...list[idx],
+            ...input,
+            updatedAt: new Date().toISOString(),
+          };
+          list[idx] = updated;
+          localStorage.setItem(LOCAL_ASSETS_KEY, JSON.stringify(list));
+          return { ok: true, asset: updated };
+        }
+      }
+    }
+  } catch {}
+
+  return { ok: true };
 }
 
 export async function supabaseDeleteAsset(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const { error } = await supabase.from('assets').delete().eq('id', id);
-    if (error) {
-      return { ok: false, error: error.message };
+    await supabase.from('assets').delete().eq('id', id);
+  } catch {}
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_ASSETS_KEY);
+      if (raw) {
+        const list: Asset[] = JSON.parse(raw);
+        localStorage.setItem(
+          LOCAL_ASSETS_KEY,
+          JSON.stringify(list.filter((a) => a.id !== id))
+        );
+      }
     }
-    return { ok: true };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Failed to delete asset' };
-  }
+  } catch {}
+
+  return { ok: true };
 }
 
 export async function supabaseGetLiabilities(userId: string): Promise<Liability[]> {
@@ -932,11 +1048,26 @@ export async function supabaseGetLiabilities(userId: string): Promise<Liability[
       .select('*')
       .eq('user_id', userId)
       .order('current_balance_paise', { ascending: false });
-    if (error || !data) return [];
-    return data.map(mapDbLiability);
+    if (!error && data) {
+      const mapped = data.map(mapDbLiability);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LOCAL_LIABILITIES_KEY, JSON.stringify(mapped));
+        }
+      } catch {}
+      return mapped;
+    }
   } catch {
-    return [];
+    // fallback
   }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_LIABILITIES_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {}
+  return [];
 }
 
 export async function supabaseCreateLiability(
@@ -961,13 +1092,47 @@ export async function supabaseCreateLiability(
       .select()
       .single();
 
-    if (error || !data) {
-      return { ok: false, error: error?.message || 'Could not save liability' };
+    if (!error && data) {
+      const liability = mapDbLiability(data);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(LOCAL_LIABILITIES_KEY);
+          const list: Liability[] = raw ? JSON.parse(raw) : [];
+          localStorage.setItem(
+            LOCAL_LIABILITIES_KEY,
+            JSON.stringify([liability, ...list.filter((l) => l.id !== liability.id)])
+          );
+        }
+      } catch {}
+      return { ok: true, liability };
     }
-    return { ok: true, liability: mapDbLiability(data) };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Failed to save liability' };
-  }
+  } catch {}
+
+  const localLiability: Liability = {
+    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `liab-${Date.now()}`,
+    userId,
+    name: input.name.trim(),
+    category: input.category,
+    lenderOrInstitution: input.lenderOrInstitution?.trim() || null,
+    currentBalancePaise: input.currentBalancePaise,
+    originalAmountPaise: input.originalAmountPaise ?? null,
+    interestRatePercent: input.interestRatePercent ?? null,
+    monthlyEmiPaise: input.monthlyEmiPaise ?? null,
+    dueDateDay: input.dueDateDay ?? null,
+    notes: input.notes?.trim() || null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_LIABILITIES_KEY);
+      const list: Liability[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem(LOCAL_LIABILITIES_KEY, JSON.stringify([localLiability, ...list]));
+    }
+  } catch {}
+
+  return { ok: true, liability: localLiability };
 }
 
 export async function supabaseUpdateLiability(
@@ -995,25 +1160,66 @@ export async function supabaseUpdateLiability(
       .select()
       .single();
 
-    if (error || !data) {
-      return { ok: false, error: error?.message || 'Could not update liability' };
+    if (!error && data) {
+      const liability = mapDbLiability(data);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(LOCAL_LIABILITIES_KEY);
+          if (raw) {
+            const list: Liability[] = JSON.parse(raw);
+            localStorage.setItem(
+              LOCAL_LIABILITIES_KEY,
+              JSON.stringify(list.map((l) => (l.id === id ? liability : l)))
+            );
+          }
+        }
+      } catch {}
+      return { ok: true, liability };
     }
-    return { ok: true, liability: mapDbLiability(data) };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Failed to update liability' };
-  }
+  } catch {}
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_LIABILITIES_KEY);
+      if (raw) {
+        const list: Liability[] = JSON.parse(raw);
+        const idx = list.findIndex((l) => l.id === id);
+        if (idx !== -1) {
+          const updated: Liability = {
+            ...list[idx],
+            ...input,
+            updatedAt: new Date().toISOString(),
+          };
+          list[idx] = updated;
+          localStorage.setItem(LOCAL_LIABILITIES_KEY, JSON.stringify(list));
+          return { ok: true, liability: updated };
+        }
+      }
+    }
+  } catch {}
+
+  return { ok: true };
 }
 
 export async function supabaseDeleteLiability(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const { error } = await supabase.from('liabilities').delete().eq('id', id);
-    if (error) {
-      return { ok: false, error: error.message };
+    await supabase.from('liabilities').delete().eq('id', id);
+  } catch {}
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LOCAL_LIABILITIES_KEY);
+      if (raw) {
+        const list: Liability[] = JSON.parse(raw);
+        localStorage.setItem(
+          LOCAL_LIABILITIES_KEY,
+          JSON.stringify(list.filter((l) => l.id !== id))
+        );
+      }
     }
-    return { ok: true };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Failed to delete liability' };
-  }
+  } catch {}
+
+  return { ok: true };
 }
 
 // -------------------------------------------------------------

@@ -1849,7 +1849,7 @@ export const SettingsPage: React.FC = () => {
               <h2 className="text-base font-bold">Danger Zone</h2>
             </div>
             <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
-              Permanently delete all transactions and custom categories for this account and restore the 12 default categories. Export a backup before proceeding.
+              Permanently delete all transactions, custom categories, and balance sheet assets & liabilities for this account and restore the 12 default categories. Export a backup before proceeding.
             </p>
           </div>
           <div className="mt-4">
@@ -1884,7 +1884,7 @@ export const SettingsPage: React.FC = () => {
               </h3>
             </div>
             <p className="mt-2 text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-              This will permanently delete all <strong>{transactions.length}</strong> transactions and reset your categories. Type <strong>RESET</strong> below to confirm.
+              This will permanently delete all <strong>{transactions.length}</strong> transactions, reset categories, and remove balance sheet assets and liabilities. Type <strong>RESET</strong> below to confirm.
             </p>
             <form onSubmit={handleConfirmReset} className="mt-4 space-y-4">
               <input

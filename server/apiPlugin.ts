@@ -968,6 +968,8 @@ export async function handleApiRequest(
       try {
         db.prepare('DELETE FROM transactions WHERE user_id = ?').run(user.id);
         db.prepare('DELETE FROM categories WHERE user_id = ?').run(user.id);
+        db.prepare('DELETE FROM assets WHERE user_id = ?').run(user.id);
+        db.prepare('DELETE FROM liabilities WHERE user_id = ?').run(user.id);
         db.prepare(
           'UPDATE users SET opening_balance_paise = 0, updated_at = ? WHERE id = ?'
         ).run(now, user.id);
@@ -984,6 +986,8 @@ export async function handleApiRequest(
         user: mapUserRow(updatedUser),
         categories: getCategoriesForUser(db, user.id),
         transactions: getTransactionsForUser(db, user.id),
+        assets: [],
+        liabilities: [],
       });
       return true;
     }
