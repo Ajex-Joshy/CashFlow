@@ -316,6 +316,19 @@ export const QUICK_EXPENSE_SUGGESTIONS: {
   { title: 'Electricity Bill', categorySlug: 'bills-utilities' },
 ];
 
+export const DEFAULT_QUICK_INCOME_SUGGESTIONS: {
+  title: string;
+  source: string;
+}[] = [
+  { title: 'Monthly Allowance', source: 'Mom' },
+  { title: 'Pocket Money', source: 'Mom' },
+  { title: 'Monthly Salary', source: 'Salary' },
+  { title: 'Freelance Payout', source: 'Freelance' },
+  { title: 'Consulting Fee', source: 'Business' },
+  { title: 'Bonus', source: 'Salary' },
+  { title: 'Gift Money', source: 'Other' },
+];
+
 export interface AssetCategoryMeta {
   id: AssetCategory;
   label: string;

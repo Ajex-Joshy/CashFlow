@@ -19,12 +19,20 @@ import {
 } from '../src/lib/validation';
 import { getTodayLocalISO } from '../src/lib/money';
 import {
+  DEFAULT_QUICK_INCOME_SUGGESTIONS,
   getCategoryBudgetBucket,
   INCOME_SOURCES,
   PAYMENT_METHODS,
   QUICK_EXPENSE_SUGGESTIONS,
 } from '../src/lib/constants';
-import type { Asset, BudgetBucket, Liability, MealSlot, QuickExpenseSuggestion } from '../src/types/finance';
+import type {
+  Asset,
+  BudgetBucket,
+  Liability,
+  MealSlot,
+  QuickExpenseSuggestion,
+  QuickIncomeSuggestion,
+} from '../src/types/finance';
 
 interface DbUserRow {
   id: string;
@@ -40,6 +48,7 @@ interface DbUserRow {
   opening_balance_paise: number;
   opening_balance_date: string;
   quick_expense_json: string | null;
+  quick_income_json: string | null;
   income_sources_json: string | null;
   enable_payment_method: number;
   enable_deposit_method: number;
@@ -89,6 +98,28 @@ function parseQuickExpenseSuggestions(raw: string | null | undefined): QuickExpe
   }
 }
 
+function parseQuickIncomeSuggestions(raw: string | null | undefined): QuickIncomeSuggestion[] {
+  if (!raw) return DEFAULT_QUICK_INCOME_SUGGESTIONS;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return DEFAULT_QUICK_INCOME_SUGGESTIONS;
+    const cleaned = parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item.title === 'string' &&
+          item.title.trim().length > 0
+      )
+      .map((item) => ({
+        title: String(item.title).trim().slice(0, 60),
+        source: typeof item.source === 'string' && item.source.trim() ? String(item.source).trim().slice(0, 40) : 'Other',
+      }));
+    return cleaned.length > 0 ? cleaned : DEFAULT_QUICK_INCOME_SUGGESTIONS;
+  } catch {
+    return DEFAULT_QUICK_INCOME_SUGGESTIONS;
+  }
+}
+
 function parseIncomeSources(raw: string | null | undefined): string[] {
   if (!raw) return INCOME_SOURCES;
   try {
@@ -116,6 +147,7 @@ function mapUserRow(row: DbUserRow) {
     openingBalancePaise: Number(row.opening_balance_paise),
     openingBalanceDate: row.opening_balance_date,
     quickExpenseSuggestions: parseQuickExpenseSuggestions(row.quick_expense_json),
+    quickIncomeSuggestions: parseQuickIncomeSuggestions(row.quick_income_json),
     incomeSources: parseIncomeSources(row.income_sources_json),
     enablePaymentMethod: Boolean(row.enable_payment_method),
     enableDepositMethod: Boolean(row.enable_deposit_method),
@@ -852,6 +884,14 @@ export async function handleApiRequest(
         quickExpenseJson = JSON.stringify(sanitized);
       }
 
+      let quickIncomeJson = user.quick_income_json;
+      if (Array.isArray(body.quickIncomeSuggestions)) {
+        const sanitized = parseQuickIncomeSuggestions(
+          JSON.stringify(body.quickIncomeSuggestions)
+        );
+        quickIncomeJson = JSON.stringify(sanitized);
+      }
+
       let incomeSourcesJson = user.income_sources_json;
       if (Array.isArray(body.incomeSources)) {
         const sanitized = parseIncomeSources(JSON.stringify(body.incomeSources));
@@ -884,7 +924,7 @@ export async function handleApiRequest(
         UPDATE users
         SET full_name = ?, currency = ?, number_format = ?, date_format = ?, theme = ?,
             opening_balance_paise = ?, opening_balance_date = ?,
-            quick_expense_json = ?, income_sources_json = ?,
+            quick_expense_json = ?, quick_income_json = ?, income_sources_json = ?,
             enable_payment_method = ?, enable_deposit_method = ?, payment_methods_json = ?,
             updated_at = ?
         WHERE id = ?
@@ -898,6 +938,7 @@ export async function handleApiRequest(
         openingBalancePaise,
         openingBalanceDate,
         quickExpenseJson,
+        quickIncomeJson,
         incomeSourcesJson,
         enablePaymentMethod,
         enableDepositMethod,

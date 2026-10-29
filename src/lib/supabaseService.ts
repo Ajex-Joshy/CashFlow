@@ -10,6 +10,7 @@ import type {
   CreateLiabilityInput,
   Liability,
   QuickExpenseSuggestion,
+  QuickIncomeSuggestion,
   Transaction,
   UpdateAssetInput,
   UpdateCategoryInput,
@@ -19,6 +20,7 @@ import type {
 } from '../types/finance';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
+  DEFAULT_QUICK_INCOME_SUGGESTIONS,
   getCategoryBudgetBucket,
   INCOME_SOURCES,
   PAYMENT_METHODS,
@@ -63,6 +65,32 @@ export function mapDbUser(row: any): UserProfile {
     }
   }
 
+  let quickIncome: QuickIncomeSuggestion[] = DEFAULT_QUICK_INCOME_SUGGESTIONS;
+  if (Array.isArray(row.quick_income_json)) {
+    quickIncome = row.quick_income_json;
+  } else if (typeof row.quick_income_json === 'string') {
+    try {
+      quickIncome = JSON.parse(row.quick_income_json);
+    } catch {
+      quickIncome = DEFAULT_QUICK_INCOME_SUGGESTIONS;
+    }
+  } else {
+    try {
+      const cached =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem('cashflow_quick_income')
+          : null;
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          quickIncome = parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   let incomeSources: string[] = INCOME_SOURCES;
   if (Array.isArray(row.income_sources_json)) {
     incomeSources = row.income_sources_json;
@@ -97,6 +125,7 @@ export function mapDbUser(row: any): UserProfile {
     openingBalancePaise: Number(row.opening_balance_paise || 0),
     openingBalanceDate: row.opening_balance_date || '2026-01-01',
     quickExpenseSuggestions: quickExpense,
+    quickIncomeSuggestions: quickIncome,
     incomeSources: incomeSources,
     enablePaymentMethod: Boolean(row.enable_payment_method),
     enableDepositMethod: Boolean(row.enable_deposit_method),
@@ -738,6 +767,19 @@ export async function supabaseUpdateProfile(
   if (updates.quickExpenseSuggestions !== undefined) {
     dbUpdates.quick_expense_json = updates.quickExpenseSuggestions;
   }
+  if (updates.quickIncomeSuggestions !== undefined) {
+    dbUpdates.quick_income_json = updates.quickIncomeSuggestions;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(
+          'cashflow_quick_income',
+          JSON.stringify(updates.quickIncomeSuggestions)
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }
   if (updates.incomeSources !== undefined) {
     dbUpdates.income_sources_json = updates.incomeSources;
   }
@@ -751,12 +793,31 @@ export async function supabaseUpdateProfile(
     dbUpdates.payment_methods_json = updates.paymentMethods;
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('user_profiles')
     .update(dbUpdates)
     .eq('id', userId)
     .select()
     .single();
+
+  if (
+    error &&
+    (error.message?.includes('quick_income_json') ||
+      error.message?.includes('schema cache'))
+  ) {
+    const fallbackUpdates = { ...dbUpdates };
+    delete fallbackUpdates.quick_income_json;
+    const retry = await supabase
+      .from('user_profiles')
+      .update(fallbackUpdates)
+      .eq('id', userId)
+      .select()
+      .single();
+    if (!retry.error && retry.data) {
+      data = retry.data;
+      error = null;
+    }
+  }
 
   if (error || !data) {
     return { ok: false, error: error?.message || 'Could not update profile' };

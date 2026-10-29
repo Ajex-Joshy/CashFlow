@@ -74,6 +74,7 @@ export function initializeSchema(db: DatabaseSync): void {
       opening_balance_paise INTEGER NOT NULL DEFAULT 0,
       opening_balance_date TEXT NOT NULL DEFAULT '2026-01-01',
       quick_expense_json TEXT DEFAULT NULL,
+      quick_income_json TEXT DEFAULT NULL,
       income_sources_json TEXT DEFAULT NULL,
       enable_payment_method INTEGER NOT NULL DEFAULT 0,
       enable_deposit_method INTEGER NOT NULL DEFAULT 0,
@@ -180,6 +181,9 @@ export function initializeSchema(db: DatabaseSync): void {
   }
   if (!colNames.has('quick_expense_json')) {
     db.exec('ALTER TABLE users ADD COLUMN quick_expense_json TEXT DEFAULT NULL;');
+  }
+  if (!colNames.has('quick_income_json')) {
+    db.exec('ALTER TABLE users ADD COLUMN quick_income_json TEXT DEFAULT NULL;');
   }
   if (!colNames.has('income_sources_json')) {
     db.exec('ALTER TABLE users ADD COLUMN income_sources_json TEXT DEFAULT NULL;');

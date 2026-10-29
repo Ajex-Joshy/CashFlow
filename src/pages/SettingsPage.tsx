@@ -43,6 +43,7 @@ import {
   MealSlot,
   NumberFormatLocale,
   QuickExpenseSuggestion,
+  QuickIncomeSuggestion,
   ThemeMode,
 } from '../types/finance';
 import {
@@ -51,6 +52,7 @@ import {
   parseAmountToPaise,
 } from '../lib/money';
 import {
+  DEFAULT_QUICK_INCOME_SUGGESTIONS,
   INCOME_SOURCES,
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
@@ -103,6 +105,17 @@ export const SettingsPage: React.FC = () => {
   const [qfMealSlot, setQfMealSlot] = useState<'' | MealSlot>('');
   const [editingQfIndex, setEditingQfIndex] = useState<number | null>(null);
   const [qfError, setQfError] = useState<string | null>(null);
+
+  // Customizable Quick-Fill Income Suggestions
+  const [quickIncomeSuggestions, setQuickIncomeSuggestions] = useState<QuickIncomeSuggestion[]>(
+    user?.quickIncomeSuggestions?.length
+      ? user.quickIncomeSuggestions
+      : DEFAULT_QUICK_INCOME_SUGGESTIONS
+  );
+  const [qfIncomeTitle, setQfIncomeTitle] = useState('');
+  const [qfIncomeSource, setQfIncomeSource] = useState('Salary');
+  const [editingQfIncomeIndex, setEditingQfIncomeIndex] = useState<number | null>(null);
+  const [qfIncomeError, setQfIncomeError] = useState<string | null>(null);
 
   // Customizable Income Sources
   const [incomeSources, setIncomeSources] = useState<string[]>(
@@ -255,6 +268,11 @@ export const SettingsPage: React.FC = () => {
         ? user.quickExpenseSuggestions
         : QUICK_EXPENSE_SUGGESTIONS
     );
+    setQuickIncomeSuggestions(
+      user.quickIncomeSuggestions?.length
+        ? user.quickIncomeSuggestions
+        : DEFAULT_QUICK_INCOME_SUGGESTIONS
+    );
     setIncomeSources(
       user.incomeSources?.length ? user.incomeSources : INCOME_SOURCES
     );
@@ -358,6 +376,80 @@ export const SettingsPage: React.FC = () => {
     setQfMealSlot('');
     setQfError(null);
     await handleSaveQuickSuggestions(QUICK_EXPENSE_SUGGESTIONS);
+  };
+
+  const handleSaveQuickIncomeSuggestions = async (nextList: QuickIncomeSuggestion[]) => {
+    setQuickIncomeSuggestions(nextList);
+    try {
+      localStorage.setItem('cashflow_quick_income', JSON.stringify(nextList));
+    } catch {
+      // ignore local storage error
+    }
+    await updateProfile({ quickIncomeSuggestions: nextList });
+  };
+
+  const handleAddOrUpdateQuickIncomeSuggestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = qfIncomeTitle.trim();
+    if (!trimmed) {
+      setQfIncomeError('Please enter an income quick-fill title (e.g., Monthly Allowance).');
+      return;
+    }
+    if (trimmed.length > 50) {
+      setQfIncomeError('Title must be 50 characters or fewer.');
+      return;
+    }
+    const source = (qfIncomeSource || incomeSources[0] || 'Salary').trim();
+    const isDuplicate = quickIncomeSuggestions.some(
+      (item, idx) =>
+        idx !== editingQfIncomeIndex &&
+        item.title.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (isDuplicate) {
+      setQfIncomeError('A quick-fill income option with this title already exists.');
+      return;
+    }
+
+    let nextList: QuickIncomeSuggestion[];
+    if (editingQfIncomeIndex !== null) {
+      nextList = quickIncomeSuggestions.map((item, idx) =>
+        idx === editingQfIncomeIndex
+          ? { title: trimmed, source }
+          : item
+      );
+    } else {
+      nextList = [...quickIncomeSuggestions, { title: trimmed, source }];
+    }
+
+    setQfIncomeTitle('');
+    setEditingQfIncomeIndex(null);
+    setQfIncomeError(null);
+    await handleSaveQuickIncomeSuggestions(nextList);
+  };
+
+  const handleDeleteQuickIncomeSuggestion = async (index: number) => {
+    const nextList = quickIncomeSuggestions.filter((_, idx) => idx !== index);
+    if (editingQfIncomeIndex === index) {
+      setEditingQfIncomeIndex(null);
+      setQfIncomeTitle('');
+    }
+    await handleSaveQuickIncomeSuggestions(nextList);
+  };
+
+  const handleStartEditQuickIncomeSuggestion = (index: number) => {
+    const item = quickIncomeSuggestions[index];
+    if (!item) return;
+    setEditingQfIncomeIndex(index);
+    setQfIncomeTitle(item.title);
+    setQfIncomeSource(item.source || incomeSources[0] || 'Salary');
+    setQfIncomeError(null);
+  };
+
+  const handleRestoreDefaultQuickIncomeSuggestions = async () => {
+    setEditingQfIncomeIndex(null);
+    setQfIncomeTitle('');
+    setQfIncomeError(null);
+    await handleSaveQuickIncomeSuggestions(DEFAULT_QUICK_INCOME_SUGGESTIONS);
   };
 
   const handleSaveIncomeSources = async (nextSources: string[]) => {
@@ -525,6 +617,7 @@ export const SettingsPage: React.FC = () => {
         openingBalancePaise: parsedOpening !== null ? parsedOpening : 0,
         openingBalanceDate,
         quickExpenseSuggestions: quickSuggestions,
+        quickIncomeSuggestions: quickIncomeSuggestions,
         incomeSources,
         enablePaymentMethod,
         enableDepositMethod,
@@ -792,7 +885,164 @@ export const SettingsPage: React.FC = () => {
         </form>
       </section>
 
-      {/* 2. Customize Income Source Presets */}
+      {/* 2. Customize Income Quick-Fill Chips */}
+      <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-5 h-5 text-emerald-600" />
+            <div>
+              <h2 className="text-base font-bold text-stone-900 dark:text-white">
+                Income Quick-Fill Options
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Customize the one-click Quick Fill chips shown in the Add Income modal, including default title and source.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleRestoreDefaultQuickIncomeSuggestions()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200/80 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Restore Defaults</span>
+          </button>
+        </div>
+
+        {/* Current Income Quick Fill Items */}
+        <div className="flex flex-wrap gap-2">
+          {quickIncomeSuggestions.length === 0 ? (
+            <p className="text-xs text-stone-400 py-2">
+              No income quick-fill chips configured. Add one below or restore defaults.
+            </p>
+          ) : (
+            quickIncomeSuggestions.map((item, idx) => {
+              const isEditingThis = editingQfIncomeIndex === idx;
+              return (
+                <div
+                  key={`${item.title}-${idx}`}
+                  className={`inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border text-xs transition-all ${
+                    isEditingThis
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-500 text-stone-900 dark:text-white'
+                      : 'bg-stone-50/90 dark:bg-[#1C1F26] border-stone-200/90 dark:border-stone-700/80 text-stone-800 dark:text-stone-200'
+                  }`}
+                >
+                  <span className="font-semibold">{item.title}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-medium">
+                    {item.source}
+                  </span>
+                  <div className="flex items-center gap-0.5 ml-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditQuickIncomeSuggestion(idx)}
+                      aria-label={`Edit ${item.title}`}
+                      className="p-1 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-700/60"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteQuickIncomeSuggestion(idx)}
+                      aria-label={`Remove ${item.title}`}
+                      className="p-1 rounded-md text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Add / Edit Income Quick Fill Form */}
+        <form
+          onSubmit={handleAddOrUpdateQuickIncomeSuggestion}
+          className="p-4 rounded-xl bg-stone-50/80 dark:bg-[#1C1F26] border border-stone-200/80 dark:border-stone-800 space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-6">
+              <label
+                htmlFor="qf-income-title-input"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1"
+              >
+                Quick Fill Title
+              </label>
+              <input
+                id="qf-income-title-input"
+                type="text"
+                value={qfIncomeTitle}
+                onChange={(e) => {
+                  setQfIncomeTitle(e.target.value);
+                  if (qfIncomeError) setQfIncomeError(null);
+                }}
+                placeholder="e.g., Monthly Allowance, Freelance Payout"
+                className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
+              />
+            </div>
+
+            <div className="sm:col-span-4">
+              <label
+                htmlFor="qf-income-source-select"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1"
+              >
+                Linked Income Source
+              </label>
+              <select
+                id="qf-income-source-select"
+                value={qfIncomeSource}
+                onChange={(e) => setQfIncomeSource(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-[#14161B] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100"
+              >
+                {incomeSources.map((src) => (
+                  <option key={src} value={src}>
+                    {src}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 flex items-center gap-1.5">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+              >
+                {editingQfIncomeIndex !== null ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Update</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Option</span>
+                  </>
+                )}
+              </button>
+              {editingQfIncomeIndex !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingQfIncomeIndex(null);
+                    setQfIncomeTitle('');
+                    setQfIncomeError(null);
+                  }}
+                  className="px-2.5 py-2 rounded-xl text-xs font-medium bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </div>
+          {qfIncomeError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+              {qfIncomeError}
+            </p>
+          )}
+        </form>
+      </section>
+
+      {/* 3. Customize Income Source Presets */}
       <section className="rounded-2xl bg-white dark:bg-[#14161B] border border-stone-200/85 dark:border-stone-800 p-6 shadow-subtle space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">

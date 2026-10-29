@@ -8,17 +8,11 @@ import {
   parseAmountToPaise,
 } from '../../lib/money';
 import { addDaysISO } from '../../lib/analytics';
-import { INCOME_SOURCES, PAYMENT_METHODS } from '../../lib/constants';
-
-const DEFAULT_QUICK_INCOME: { title: string; source: string }[] = [
-  { title: 'Monthly Allowance', source: 'Mom' },
-  { title: 'Pocket Money', source: 'Mom' },
-  { title: 'Monthly Salary', source: 'Salary' },
-  { title: 'Freelance Payout', source: 'Freelance' },
-  { title: 'Consulting Fee', source: 'Business' },
-  { title: 'Bonus', source: 'Salary' },
-  { title: 'Gift Money', source: 'Other' },
-];
+import {
+  DEFAULT_QUICK_INCOME_SUGGESTIONS,
+  INCOME_SOURCES,
+  PAYMENT_METHODS,
+} from '../../lib/constants';
 
 export const IncomeModal: React.FC = () => {
   const {
@@ -38,6 +32,19 @@ export const IncomeModal: React.FC = () => {
         : INCOME_SOURCES;
     return (list || []).filter((s) => typeof s === 'string' && s.trim().length > 0);
   }, [user?.incomeSources]);
+
+  const quickIncomeOptions = useMemo(() => {
+    const list =
+      user?.quickIncomeSuggestions &&
+      Array.isArray(user.quickIncomeSuggestions) &&
+      user.quickIncomeSuggestions.length > 0
+        ? user.quickIncomeSuggestions
+        : DEFAULT_QUICK_INCOME_SUGGESTIONS;
+
+    return (list || []).filter(
+      (item) => item && typeof item.title === 'string' && item.title.trim().length > 0
+    );
+  }, [user?.quickIncomeSuggestions]);
 
   const showDepositMethod = Boolean(user?.enableDepositMethod);
   const paymentMethodOptions = useMemo(() => {
@@ -232,7 +239,7 @@ export const IncomeModal: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 overscroll-contain" noValidate>
           {/* Quick-Entry Chips (when recording new income) */}
-          {!isEditing && (
+          {!isEditing && quickIncomeOptions.length > 0 && (
             <div>
               <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
                 <div className="flex items-center gap-1.5">
@@ -247,11 +254,11 @@ export const IncomeModal: React.FC = () => {
                   }}
                   className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
                 >
-                  Customize Sources
+                  Customize
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {DEFAULT_QUICK_INCOME.map((item, idx) => (
+                {quickIncomeOptions.map((item, idx) => (
                   <button
                     key={`${item.title}-${idx}`}
                     type="button"

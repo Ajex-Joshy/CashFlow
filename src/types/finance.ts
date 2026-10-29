@@ -22,6 +22,11 @@ export interface QuickExpenseSuggestion {
   mealSlot?: MealSlot;
 }
 
+export interface QuickIncomeSuggestion {
+  title: string;
+  source: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -34,6 +39,7 @@ export interface UserProfile {
   openingBalancePaise: number;
   openingBalanceDate: string; // YYYY-MM-DD
   quickExpenseSuggestions: QuickExpenseSuggestion[];
+  quickIncomeSuggestions?: QuickIncomeSuggestion[];
   incomeSources: string[];
   enablePaymentMethod: boolean;
   enableDepositMethod: boolean;
