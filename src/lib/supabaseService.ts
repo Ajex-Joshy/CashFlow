@@ -260,6 +260,22 @@ export async function seedDefaultCategories(userId: string): Promise<Category[]>
   return data.map(mapDbCategory);
 }
 
+function formatSupabaseAuthError(err: { message?: string; code?: string; status?: number } | null | undefined, fallback: string): string {
+  const msg = String(err?.message || '').trim();
+  const status = err?.status;
+  if (
+    status === 526 ||
+    (status && status >= 500) ||
+    msg.includes('526') ||
+    msg.toLowerCase().includes('failed to fetch') ||
+    msg.toLowerCase().includes('network') ||
+    msg.toLowerCase().includes('load failed')
+  ) {
+    return 'Unable to reach database server (connection/SSL error). Please refresh and try again.';
+  }
+  return msg ? `${fallback} (${msg})` : fallback;
+}
+
 export async function supabaseBootstrap(token: string | null) {
   const googleClientId = getActiveGoogleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
@@ -280,7 +296,21 @@ export async function supabaseBootstrap(token: string | null) {
     .eq('token', token)
     .maybeSingle();
 
-  if (sessionErr || !sessionData) {
+  if (sessionErr) {
+    return {
+      user: null,
+      sessionToken: token,
+      categories: [],
+      transactions: [],
+      googleClientId,
+      connectionError: formatSupabaseAuthError(
+        sessionErr,
+        'Unable to verify your session with the database.'
+      ),
+    };
+  }
+
+  if (!sessionData) {
     return {
       user: null,
       sessionToken: null,
@@ -306,11 +336,27 @@ export async function supabaseBootstrap(token: string | null) {
   const userId = sessionData.user_id;
 
   // Fetch user profile
-  const { data: userData } = await supabase
+  const { data: userData, error: userErr } = await supabase
     .from('user_profiles')
     .select('*')
     .eq('id', userId)
-    .single();
+    .maybeSingle();
+
+  if (userErr) {
+    return {
+      user: null,
+      sessionToken: token,
+      categories: [],
+      transactions: [],
+      assets: [],
+      liabilities: [],
+      googleClientId,
+      connectionError: formatSupabaseAuthError(
+        userErr,
+        'Unable to load user profile from database.'
+      ),
+    };
+  }
 
   if (!userData) {
     return {
@@ -394,11 +440,21 @@ export async function supabaseLoginWithGoogle(credential: string) {
     const googleSub = payload.sub;
 
     // Check if user exists by email or google_sub
-    const { data: existingUser } = await supabase
+    const { data: existingUser, error: lookupErr } = await supabase
       .from('user_profiles')
       .select('*')
       .or(`email.eq.${email},google_sub.eq.${googleSub}`)
       .maybeSingle();
+
+    if (lookupErr) {
+      return {
+        ok: false,
+        error: formatSupabaseAuthError(
+          lookupErr,
+          'Could not look up your user profile in database.'
+        ),
+      };
+    }
 
     let userRow = existingUser;
     let isNewUser = false;
@@ -417,9 +473,29 @@ export async function supabaseLoginWithGoogle(credential: string) {
         .single();
 
       if (insertErr || !inserted) {
-        return { ok: false, error: 'Could not create user profile in database.' };
+        if (insertErr?.code === '23505') {
+          const { data: retryUser } = await supabase
+            .from('user_profiles')
+            .select('*')
+            .eq('email', email)
+            .maybeSingle();
+          if (retryUser) {
+            userRow = retryUser;
+            isNewUser = false;
+          }
+        }
+        if (!userRow) {
+          return {
+            ok: false,
+            error: formatSupabaseAuthError(
+              insertErr,
+              'Could not create user profile in database.'
+            ),
+          };
+        }
+      } else {
+        userRow = inserted;
       }
-      userRow = inserted;
     } else {
       // Update avatar if changed
       await supabase
@@ -439,11 +515,20 @@ export async function supabaseLoginWithGoogle(credential: string) {
     const token = crypto.randomUUID().replace(/-/g, '');
     const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
 
-    await supabase.from('sessions').insert({
+    const { error: sessionInsertErr } = await supabase.from('sessions').insert({
       token,
       user_id: userId,
       expires_at: expiresAt,
     });
+    if (sessionInsertErr) {
+      return {
+        ok: false,
+        error: formatSupabaseAuthError(
+          sessionInsertErr,
+          'Could not start session in database.'
+        ),
+      };
+    }
 
     // Categories
     let categories: Category[] = [];
@@ -492,11 +577,18 @@ export async function supabaseRegister(email: string, fullName: string, pass: st
     const cleanEmail = email.toLowerCase().trim();
     const hash = await hashPassword(pass);
 
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupErr } = await supabase
       .from('user_profiles')
       .select('id')
       .eq('email', cleanEmail)
       .maybeSingle();
+
+    if (lookupErr) {
+      return {
+        ok: false,
+        error: formatSupabaseAuthError(lookupErr, 'Could not verify account availability.'),
+      };
+    }
 
     if (existing) {
       return { ok: false, error: 'An account with this email already exists.' };
@@ -513,7 +605,10 @@ export async function supabaseRegister(email: string, fullName: string, pass: st
       .single();
 
     if (insertErr || !newUser) {
-      return { ok: false, error: 'Could not create account.' };
+      return {
+        ok: false,
+        error: formatSupabaseAuthError(insertErr, 'Could not create account.'),
+      };
     }
 
     const userId = newUser.id;
@@ -548,11 +643,18 @@ export async function supabaseLogin(email: string, pass: string) {
     const cleanEmail = email.toLowerCase().trim();
     const hash = await hashPassword(pass);
 
-    const { data: userRow } = await supabase
+    const { data: userRow, error: lookupErr } = await supabase
       .from('user_profiles')
       .select('*')
       .eq('email', cleanEmail)
       .maybeSingle();
+
+    if (lookupErr) {
+      return {
+        ok: false,
+        error: formatSupabaseAuthError(lookupErr, 'Could not reach database to sign in.'),
+      };
+    }
 
     if (!userRow || userRow.password_hash !== hash) {
       return { ok: false, error: 'Invalid email or password.' };

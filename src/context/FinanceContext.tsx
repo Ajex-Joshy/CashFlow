@@ -300,6 +300,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (data.googleClientId) {
           setGoogleClientId(getActiveGoogleClientId(data.googleClientId));
         }
+        if ('connectionError' in data && data.connectionError) {
+          throw new Error(data.connectionError);
+        }
         if (data.user && data.sessionToken) {
           localStorage.setItem(SESSION_STORAGE_KEY, data.sessionToken);
           setUser(data.user);

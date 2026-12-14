@@ -1,5 +1,5 @@
 // Ledgerly PWA Service Worker
-const CACHE_NAME = 'ledgerly-pwa-v2';
+const CACHE_NAME = 'ledgerly-pwa-v3';
 const isDev =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1' ||
@@ -60,6 +60,16 @@ if (isDev) {
 
     // Bypass non-GET requests (e.g. POST /api/transactions)
     if (request.method !== 'GET') {
+      return;
+    }
+
+    // Never intercept cross-origin requests (Supabase, Google Identity, Drive, Fonts, etc.)
+    if (url.origin !== self.location.origin) {
+      return;
+    }
+
+    // Never cache or intercept Supabase proxy requests
+    if (url.pathname.startsWith('/sb/')) {
       return;
     }
 

@@ -39,6 +39,7 @@ export function registerServiceWorker(): void {
     navigator.serviceWorker
       .register('/sw.js')
       .then((registration) => {
+        registration.update().catch(() => {});
         // Check for periodic updates
         registration.addEventListener('updatefound', () => {
           const installingWorker = registration.installing;
